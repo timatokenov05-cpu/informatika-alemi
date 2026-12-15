@@ -28,6 +28,7 @@ function practiceHTML(l, P) {
     ${p.s && p.s.length ? `<h3>Орындау реті</h3><ol class="steps">${p.s.map(x => `<li>${U.esc(x)}</li>`).join('')}</ol>` : ''}
     ${p.c && p.c.length ? `<h3>✔ Өзіңді тексер</h3><div class="checks">${p.c.map((x, i) => `<label><input type="checkbox" data-i="${i}"><span>${U.esc(x)}</span></label>`).join('')}</div><div class="cdone" hidden>🎉 Барлық талап орындалды — тапсырма дайын!</div>` : ''}
     ${p.a ? `<details class="sample"><summary>💡 Үлгі жауапты көру</summary><div>${p.a.includes('\n') || /[=:(]/.test(p.a) ? `<pre>${U.esc(p.a)}</pre>` : `<p>${U.esc(p.a)}</p>`}</div></details>` : ''}
+    ${EX.ideHTML(l)}
   </section>`;
 }
 function bindPractice(root) {

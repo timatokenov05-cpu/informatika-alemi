@@ -85,24 +85,24 @@ function lessonPage(id) {
   const [g, l] = ALL[ix]; const game = GAMES[l.g];
   setTheme(g); document.title = `${l.t} · ${g.n}-сынып`;
   const pv = ALL[ix - 1], nx = ALL[ix + 1];
-  const X = lessonExtras(l);
+  const X = lessonExtras(l); X.info = EX.infoHTML(l, g); X.sheet = EX.sheetCard(l, g);
   const pn = (x, cls, lab, arrow) => x ? `<a class="btn ${cls === 'nx' ? 'green' : 'ghost'} ${cls}" href="#lesson-${x[1].id}">${arrow === 'l' ? '◀ ' : ''}<div>${lab}<span>${x[0].n !== g.n ? x[0].n + '-сынып: ' : ''}${U.esc(x[1].t)}</span></div>${arrow === 'r' ? ' ▶' : ''}</a>` : `<span class="btn ghost off ${cls}">${lab}</span>`;
   app.innerHTML = `<nav class="crumbs" aria-label="Жол"><a href="#">🏠 Басты бет</a><span>›</span><a href="#grade-${g.n}">${g.n}-сынып</a><span>›</span><span>${U.esc(l.section)}</span></nav>
     <div class="lesson-h"><span class="tag">${l.num}-сабақ</span><h1>${U.esc(l.t)}</h1></div>
-    <nav class="lmenu" aria-label="Сабақ бөлімдері"><a href="#" data-to="video">🎬 Видео</a>${X.conspect ? '<a href="#" data-to="conspect">📖 Конспект</a>' : ''}<a href="#" data-to="gamebox">🎮 Ойын</a>${X.test ? '<a href="#" data-to="test">✅ Тест</a>' : ''}${X.practice ? '<a href="#" data-to="practice">🛠 Практика</a>' : ''}</nav>
+    <nav class="lmenu" aria-label="Сабақ бөлімдері"><a href="#" data-to="video">🎬 Видео</a>${X.conspect ? '<a href="#" data-to="conspect">📖 Конспект</a>' : ''}<a href="#" data-to="gamebox">🎮 Ойын</a>${X.test ? '<a href="#" data-to="test">✅ Тест</a>' : ''}${X.practice ? '<a href="#" data-to="practice">🛠 Практика</a>' : ''}${X.info ? '<a href="#" data-to="info">🖼 Инфографика</a>' : ''}${X.sheet ? '<a href="#" data-to="sheet">📄 Жұмыс парағы</a>' : ''}</nav>
     <div id="video">${videoHTML(l)}</div>
     <div class="lgrid"><section class="card"><h2>📝 Қысқа түйін</h2><p>${U.esc(l.s)}</p></section>
       ${game ? `<section class="card gcard" id="gamebox"><div class="gi" aria-hidden="true">${game.icon}</div><div class="gt">${U.esc(game.name)}</div><p>${U.esc((l.d && l.d.story) || game.story)}</p><button class="btn big yellow" id="play">▶ Ойнау</button></section>` : ''}</div>
-    ${X.conspect}${X.test}${X.practice}
+    ${X.conspect}${X.info}${X.test}${X.practice}${X.sheet}
     <div class="pn">${pn(pv, 'pv', 'Алдыңғы сабақ', 'l')}${pn(nx, 'nx', 'Келесі сабақ', 'r')}</div>`;
   const pb = app.querySelector('#play'); if (pb) pb.onclick = () => Shell.open(l, g);
-  X.bind(app);
+  X.bind(app); EX.bind(app, l, g);
   app.querySelectorAll('.lmenu a').forEach(a => a.onclick = e => { e.preventDefault(); const t = document.getElementById(a.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   window.scrollTo(0, 0);
 }
 
 function route() {
-  Shell.close();
+  Shell.close(); EX.closeSheet(); if (EX.cleanup) { EX.cleanup(); EX.cleanup = null; }
   app.querySelectorAll('.map,.trail').forEach(e => e._ro && e._ro.disconnect());
   const h = location.hash.slice(1);
   let m;
