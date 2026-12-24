@@ -119,6 +119,34 @@ EX.pyErr = msg => {
   return { txt, hint: h ? h[1] : '' };
 };
 
+/* Python-ды Web Worker ішінде орындау: бет қатып қалмайды, код серверге жіберілмейді, ұзақ цикл тоқтатылады */
+EX.pyRunner = () => {
+  let worker = null, timer = null, busy = null, out = '';
+  const kill = () => { if (worker) { worker.terminate(); worker = null; } clearTimeout(timer); };
+  const finish = r => { clearTimeout(timer); const b = busy; busy = null; if (b) b.end(Object.assign({ out }, r)); };
+  return {
+    get busy() { return !!busy; },
+    run(code, stdin, cb) {
+      if (busy) return; busy = cb; out = ''; const t0 = performance.now();
+      if (!worker) {
+        try { worker = new Worker(URL.createObjectURL(new Blob([EX.pyWorkerSrc()], { type: 'text/javascript' }))); }
+        catch (e) { cb.status(''); return finish({ ok: false, sys: true, err: 'Бұл браузерде Python іске қосылмайды. Сайтты Chrome, Edge, Firefox немесе Safari арқылы аш.' }); }
+        worker.onerror = () => { kill(); if (busy) busy.status(''); finish({ ok: false, sys: true, err: 'Python жүктелмеді. Интернет байланысын тексеріп, қайталап көр.' }); };
+      }
+      worker.onmessage = e => {
+        const m = e.data; if (!busy) return;
+        if (m.t === 's') busy.status(m.s === 'load' ? 'Python жүктелуде (алғашқы рет 10–20 секунд)…' : m.s === 'pkg' ? 'Кітапханалар тексерілуде…' : 'Орындалуда…');
+        else if (m.t === 'o' || m.t === 'i' || m.t === 'e') { out += m.s; if (out.length > 60000) out = out.slice(-50000); busy.out(out); }
+        else if (m.t === 'd') { busy.status(`Дайын, ${((performance.now() - t0) / 1000).toFixed(1).replace('.', ',')} с`); finish({ ok: true }); }
+        else if (m.t === 'x') { if (/Failed to fetch|NetworkError|importScripts|Load failed/i.test(m.s) && !/File "<exec>"/.test(m.s)) { kill(); busy.status(''); return finish({ ok: false, sys: true, err: 'Python жүктелмеді. Интернет байланысын тексеріп, қайталап көр.' }); } const E = EX.pyErr(m.s); busy.status('Қате'); finish({ ok: false, err: E.txt, hint: E.hint }); }
+      };
+      clearTimeout(timer); timer = setTimeout(() => { if (busy) { kill(); busy.status('Тоқтатылды'); finish({ ok: false, err: 'Бағдарлама 60 секундтан ұзақ орындалып, тоқтатылды. Шексіз цикл жоқ па, тексер.' }); } }, 60000);
+      worker.postMessage({ code, stdin: stdin || '' });
+    },
+    stop(quiet) { const b = busy; kill(); if (b && !quiet) b.status('Тоқтатылды'); busy = null; }
+  };
+};
+
 /* ---------- Редактор (компилятор) ---------- */
 EX.ideHTML = (l, g) => {
   const lang = EX.lang(l); if (!lang) return '';
@@ -126,15 +154,15 @@ EX.ideHTML = (l, g) => {
   const pg = lang === 'py' && /pygame/i.test(JSON.stringify(window.PLUS[l.id].p));
   const smp = EX.sample(l, lang);
   return `<div class="ide" data-lang="${lang}">
-    <div class="ide-top"><div class="ide-t"><b>💻 Онлайн компилятор</b><span>${L.name} · ${L.file}</span></div>
-      <div class="ide-btns"><button class="btn small green" type="button" data-a="run">▶ Іске қосу</button><button class="btn small orange" type="button" data-a="stop" hidden>■ Тоқтату</button>
-      ${smp ? '<button class="btn small ghost" type="button" data-a="sample">💡 Үлгіні салу</button>' : ''}<button class="btn small ghost" type="button" data-a="reset">↺ Басынан</button></div></div>
+    <div class="ide-top"><div class="ide-t"><b>Онлайн компилятор</b><span>${L.name} · ${L.file}</span></div>
+      <div class="ide-btns"><button class="btn small" type="button" data-a="run">Іске қосу</button><button class="btn small orange" type="button" data-a="stop" hidden>Тоқтату</button>
+      ${smp ? '<button class="btn small ghost" type="button" data-a="sample">Үлгіні салу</button>' : ''}<button class="btn small ghost" type="button" data-a="reset">Басынан</button></div></div>
     ${pg ? '<p class="ide-note">PyGame терезесі браузерде ашылмайды. Ойынның логикасын (айнымалылар, шарттар, ұпай) осында тексеріп, ойынның өзін компьютердегі Thonny немесе IDLE-де іске қос.</p>' : ''}
-    ${lang === 'sql' ? '<p class="ide-note">Дайын «Мектеп» және «Кітапхана» кестелері бар. Өзгерістер тек осы бетте сақталады, «↺ Басынан» бәрін бастапқы күйге қайтарады.</p>' : ''}
-    <div class="ide-ed"><div class="ide-ln" aria-hidden="true"></div><textarea class="ide-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Код"></textarea></div>
-    ${lang === 'py' ? '<details class="ide-in"><summary>⌨ Енгізу деректері — input() үшін, әр мән жеке жолда</summary><textarea class="ide-stdin" spellcheck="false" rows="3" aria-label="Енгізу деректері"></textarea></details>' : ''}
-    ${lang === 'web' ? '<div class="ide-view"><div class="ide-vt">Нәтиже</div><iframe class="ide-frame" title="Веб-бет нәтижесі" sandbox="allow-scripts allow-modals"></iframe></div>' : '<div class="ide-out"><div class="ide-vt">Нәтиже <span class="ide-st" aria-live="polite"></span></div><div class="ide-res" aria-live="polite"><span class="ide-dim">Кодты жазып, «▶ Іске қосу» батырмасын бас (немесе Ctrl + Enter).</span></div></div>'}
-    <p class="ide-tip">Tab — 4 бос орын қосады · Ctrl + Enter — іске қосу · код осы браузерде сақталады</p>
+    ${lang === 'sql' ? '<p class="ide-note">Дайын «Мектеп» және «Кітапхана» кестелері бар. Өзгерістер тек осы бетте сақталады, «Басынан» батырмасы бәрін бастапқы күйге қайтарады.</p>' : ''}
+    <div class="ide-ed"><div class="ide-ln" aria-hidden="true"></div><textarea class="ide-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Бағдарлама коды"></textarea></div>
+    ${lang === 'py' ? '<details class="ide-in"><summary>Енгізу деректері: input() үшін, әр мән жеке жолда</summary><textarea class="ide-stdin" spellcheck="false" rows="3" aria-label="Енгізу деректері"></textarea></details>' : ''}
+    ${lang === 'web' ? '<div class="ide-view"><div class="ide-vt">Нәтиже</div><iframe class="ide-frame" title="Веб-бет нәтижесі" sandbox="allow-scripts allow-modals"></iframe></div>' : '<div class="ide-out"><div class="ide-vt">Нәтиже <span class="ide-st" aria-live="polite"></span></div><div class="ide-res" aria-live="polite"><span class="ide-dim">Кодты жазып, «Іске қосу» батырмасын бас (немесе Ctrl + Enter).</span></div></div>'}
+    <p class="ide-tip">Tab 4 бос орын қосады, Ctrl + Enter кодты іске қосады. Код осы браузерде сақталады.</p>
   </div>`;
 };
 
@@ -162,35 +190,27 @@ EX.bindIDE = (root, l) => {
   lines();
   const pre = (cls, t) => { const p = document.createElement('pre'); p.className = cls; p.textContent = t; return p; };
   const status = t => { if (st) st.textContent = t; };
-  let worker = null, timer = null, db = null, busy = false;
+  let db = null, busy = false;
 
+  const runner = lang === 'py' ? EX.pyRunner() : null;
   const pyRun = () => {
-    if (busy) return;
-    busy = true; res.innerHTML = ''; const out = pre('ide-o', ''); res.appendChild(out);
-    bRun.disabled = true; bStop.hidden = false;
-    const t0 = performance.now();
-    if (!worker) {
-      try { worker = new Worker(URL.createObjectURL(new Blob([EX.pyWorkerSrc()], { type: 'text/javascript' }))); }
-      catch (e) { done(); res.appendChild(pre('ide-x', 'Бұл браузерде Python іске қосылмады. Сайтты GitHub сілтемесі арқылы ашып көр.')); return; }
-      worker.onerror = () => { done(); res.appendChild(pre('ide-x', 'Python жүктелмеді. Интернет байланысын тексеріп, қайталап көр.')); stop(true); };
-    }
-    worker.onmessage = e => {
-      const m = e.data;
-      if (m.t === 's') status(m.s === 'load' ? '⏳ Python жүктелуде (алғашқы рет 10–20 секунд)…' : m.s === 'pkg' ? '⏳ Кітапханалар тексерілуде…' : '⏳ Орындалуда…');
-      else if (m.t === 'o' || m.t === 'i') { out.textContent += m.s; if (out.textContent.length > 60000) { out.textContent = out.textContent.slice(-50000); } }
-      else if (m.t === 'e') { out.textContent += m.s; }
-      else if (m.t === 'd') { done(); status(`✔ Дайын · ${((performance.now() - t0) / 1000).toFixed(1)} с`); if (!out.textContent) out.textContent = '(бағдарлама ештеңе шығарған жоқ — print() қолдан)'; }
-      else if (m.t === 'x') { done(); status('✖ Қате'); const E = EX.pyErr(m.s); res.appendChild(pre('ide-x', E.txt)); if (E.hint) { const h = document.createElement('p'); h.className = 'ide-hint'; h.textContent = '💡 ' + E.hint; res.appendChild(h); } }
-    };
-    clearTimeout(timer); timer = setTimeout(() => { if (busy) { stop(); res.appendChild(pre('ide-x', 'Бағдарлама тым ұзақ орындалды (60 с) да тоқтатылды. Шексіз цикл жоқ па, тексер.')); } }, 60000);
-    worker.postMessage({ code: ta.value, stdin: stdin ? stdin.value : '' });
+    res.innerHTML = ''; const out = pre('ide-o', ''); res.appendChild(out);
+    const over = () => { busy = false; bRun.disabled = false; bStop.hidden = true; };
+    busy = true; bRun.disabled = true; bStop.hidden = false;
+    runner.run(ta.value, stdin ? stdin.value : '', {
+      status, out: t => { out.textContent = t; },
+      end: r => {
+        over();
+        if (r.ok) { if (!r.out) out.textContent = '(бағдарлама ештеңе шығарған жоқ, print қолдан)'; return; }
+        if (r.err) { res.appendChild(pre('ide-x', r.err)); if (r.hint) { const h = document.createElement('p'); h.className = 'ide-hint'; h.lang = 'kk'; h.textContent = r.hint; res.appendChild(h); } }
+      }
+    });
   };
-  const done = () => { busy = false; bRun.disabled = false; bStop.hidden = true; clearTimeout(timer); };
-  const stop = quiet => { if (worker) { worker.terminate(); worker = null; } if (busy && !quiet) status('■ Тоқтатылды'); done(); };
+  const stop = quiet => { if (runner) runner.stop(quiet); busy = false; bRun.disabled = false; bStop.hidden = true; };
 
   const tableHTML = (cols, rows) => `<div class="ide-tw"><table class="ide-tb"><thead><tr>${cols.map(c => `<th>${U.esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 200).map(r => `<tr>${r.map(v => `<td>${v === null ? '<i>NULL</i>' : U.esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="ide-dim">${rows.length} жол${rows.length > 200 ? ' (алғашқы 200-і көрсетілді)' : ''}</p>`;
   const sqlRun = async () => {
-    if (busy) return; busy = true; bRun.disabled = true; status('⏳ SQLite жүктелуде…');
+    busy = true; bRun.disabled = true; status('SQLite жүктелуде…');
     try {
       const SQL = await EX.getSQL();
       if (!db) { db = new SQL.Database(); db.exec(EX.SEED); }
@@ -202,31 +222,31 @@ EX.bindIDE = (root, l) => {
           const sqlTxt = s.getSQL().trim().replace(/\s+/g, ' ');
           const head = `<div class="ide-q">${U.esc(sqlTxt.length > 90 ? sqlTxt.slice(0, 90) + '…' : sqlTxt)}</div>`;
           if (cols.length) res.insertAdjacentHTML('beforeend', head + tableHTML(cols, rows));
-          else res.insertAdjacentHTML('beforeend', head + `<p class="ide-ok">✔ Орындалды${db.getRowsModified() ? ` · ${db.getRowsModified()} жол өзгерді` : ''}</p>`);
+          else res.insertAdjacentHTML('beforeend', head + `<p class="ide-ok">Орындалды${db.getRowsModified() ? `, өзгерген жол: ${db.getRowsModified()}` : ''}</p>`);
         }
         if (!n) res.innerHTML = '<span class="ide-dim">Сұраныс жоқ. Мысалы: SELECT * FROM Кітаптар;</span>';
-        status('✔ Дайын');
+        status('Дайын');
       } catch (e) {
-        status('✖ Қате');
+        status('Қате');
         res.appendChild(pre('ide-x', String(e.message || e)));
         const m = String(e.message || '');
-        const hint = /no such table/.test(m) ? 'Мұндай кесте жоқ. Дайын кестелер: Оқушылар, Авторлар, Кітаптар, Оқырмандар, Берулер.' : /no such column/.test(m) ? 'Мұндай баған жоқ. Атауын тексер: SELECT * FROM кесте; арқылы бағандарды көр.' : /syntax error/.test(m) ? 'Синтаксис қатесі: үтірлерді, тырнақшаларды және сөздер ретін тексер (SELECT … FROM … WHERE …).' : /already exists/.test(m) ? 'Бұл кесте бұрыннан бар. Басқа атау таңда немесе «↺ Басынан» бас.' : '';
+        const hint = /no such table/.test(m) ? 'Мұндай кесте жоқ. Дайын кестелер: Оқушылар, Авторлар, Кітаптар, Оқырмандар, Берулер.' : /no such column/.test(m) ? 'Мұндай баған жоқ. Атауын тексер: SELECT * FROM кесте; арқылы бағандарды көр.' : /syntax error/.test(m) ? 'Синтаксис қатесі: үтірлерді, тырнақшаларды және сөздер ретін тексер (SELECT … FROM … WHERE …).' : /already exists/.test(m) ? 'Бұл кесте бұрыннан бар. Басқа атау таңда немесе «Басынан» батырмасын бас.' : '';
         if (hint) res.insertAdjacentHTML('beforeend', `<p class="ide-hint">💡 ${U.esc(hint)}</p>`);
       }
-      res.insertAdjacentHTML('beforeend', `<details class="ide-sch"><summary>📋 Кестелер құрылымы</summary>${db.exec("SELECT name, sql FROM sqlite_master WHERE type='table'")[0]?.values.map(([nm, sq]) => `<pre>${U.esc(sq)}</pre>`).join('') || ''}</details>`);
+      res.insertAdjacentHTML('beforeend', `<details class="ide-sch"><summary>Кестелер құрылымы</summary>${db.exec("SELECT name, sql FROM sqlite_master WHERE type='table'")[0]?.values.map(([nm, sq]) => `<pre>${U.esc(sq)}</pre>`).join('') || ''}</details>`);
     } catch (e) { status(''); res.innerHTML = ''; res.appendChild(pre('ide-x', 'SQLite жүктелмеді. Интернет байланысын тексеріп, қайталап көр.')); }
     busy = false; bRun.disabled = false;
   };
   const webRun = () => { box.querySelector('.ide-frame').srcdoc = ta.value; };
-  const run = () => lang === 'py' ? pyRun() : lang === 'sql' ? sqlRun() : webRun();
+  const run = () => busy ? 0 : lang === 'py' ? pyRun() : lang === 'sql' ? sqlRun() : webRun();
 
   bRun.onclick = run;
   bStop.onclick = () => stop();
   box.querySelector('[data-a=reset]').onclick = () => {
-    if (ta.value.trim() && ta.value !== EX.starter(l, lang) && !box.dataset.ask) { box.dataset.ask = 1; const b = box.querySelector('[data-a=reset]'); b.textContent = '↺ Растау: өшіру?'; setTimeout(() => { delete box.dataset.ask; b.textContent = '↺ Басынан'; }, 3000); return; }
-    delete box.dataset.ask; box.querySelector('[data-a=reset]').textContent = '↺ Басынан';
+    if (ta.value.trim() && ta.value !== EX.starter(l, lang) && !box.dataset.ask) { box.dataset.ask = 1; const b = box.querySelector('[data-a=reset]'); b.textContent = 'Кодты өшіреміз бе?'; setTimeout(() => { delete box.dataset.ask; b.textContent = 'Басынан'; }, 3000); return; }
+    delete box.dataset.ask; box.querySelector('[data-a=reset]').textContent = 'Басынан';
     ta.value = EX.starter(l, lang); EX.store.set(key, ta.value); lines(); db = null;
-    if (res) res.innerHTML = '<span class="ide-dim">Кодты жазып, «▶ Іске қосу» батырмасын бас (немесе Ctrl + Enter).</span>'; status(''); if (lang === 'web') webRun();
+    if (res) res.innerHTML = '<span class="ide-dim">Кодты жазып, «Іске қосу» батырмасын бас (немесе Ctrl + Enter).</span>'; status(''); if (lang === 'web') webRun();
   };
   const sb = box.querySelector('[data-a=sample]');
   if (sb) sb.onclick = () => { ta.value = EX.sample(l, lang); EX.store.set(key, ta.value); lines(); if (lang === 'web') webRun(); ta.focus(); };
@@ -284,13 +304,13 @@ EX.infoHTML = (l, g) => {
   } else if (lay === 'flow') {
     body = `<div class="ig-flow">${secs.map(sec).join('<div class="ig-arr" aria-hidden="true"></div>')}</div>`;
   } else body = `<div class="ig-cards">${secs.map(sec).join('')}</div>`;
-  return `<section class="card info" id="info"><div class="ch"><h2>🖼 Инфографика</h2><button class="btn small ghost" type="button" data-print="info">🖨 Басып шығару</button></div>
+  return `<div class="info" id="info" lang="kk"><div class="ch"><h3>Инфографика</h3><button class="btn small ghost" type="button" data-print="info">Басып шығару</button></div>
     <div class="ig a${a} l-${lay}" style="--c:${g.color};--cd:${g.dark};--cl:${g.light}">
       <div class="ig-h">${a === 1 ? `<div class="ig-rb">${robotSVG('happy')}</div>` : ''}<div><div class="ig-k">${g.n}-сынып · ${U.esc(l.section)} · ${l.num}-сабақ</div><h3>${U.esc(l.t)}</h3></div></div>
       ${body}
       ${terms.length ? `<div class="ig-terms"><div class="ig-tt">${a === 1 ? 'Есіңде сақта!' : a === 2 ? 'Негізгі ұғымдар' : 'Терминдер'}</div><div class="ig-tl">${terms.map(([x, d]) => `<div><b>${U.esc(x)}</b><span>${U.esc(EX.cut(d, 90))}</span></div>`).join('')}</div></div>` : ''}
       ${noteUsed ? '' : noteHTML(note)}
-    </div></section>`;
+    </div></div>`;
 };
 
 /* ---------- Жұмыс парағы ---------- */
@@ -464,13 +484,13 @@ EX.sheetHTML = (l, g, key) => {
 EX.sheetCard = (l, g) => {
   const P = window.PLUS[l.id]; if (!P) return '';
   const T = EX.sheetTasks(l, g);
-  return `<section class="card sheet" id="sheet"><div class="ch"><h2>📄 Жұмыс парағы</h2></div>
+  return `<div class="sheet" id="sheet"><h3>Жұмыс парағы</h3>
     <p class="sub">${T.length} тапсырма: ${T.map(t => t.t.toLowerCase()).join(', ')}. A4 парағына басып шығаруға дайын.</p>
-    <div class="sheet-b"><button class="btn green" type="button" data-sheet="0">📄 Жұмыс парағын ашу</button><button class="btn ghost" type="button" data-sheet="1">🔑 Жауаптарымен (мұғалімге)</button></div></section>`;
+    <div class="sheet-b"><button class="btn ghost" type="button" data-sheet="0">Жұмыс парағын ашу</button><button class="btn ghost" type="button" data-sheet="1">Жауаптарымен (мұғалімге)</button></div></div>`;
 };
 EX.openSheet = (l, g, key) => {
   EX.closeSheet();
-  const v = U.el(`<div class="sheetview" role="dialog" aria-modal="true" aria-label="Жұмыс парағы"><div class="sv-bar"><b>📄 ${U.esc(l.t)}</b><label class="sv-k"><input type="checkbox" ${key ? 'checked' : ''}> Жауаптарымен</label><button class="btn small green" type="button" data-a="p">🖨 Басып шығару</button><button class="btn small ghost" type="button" data-a="x">✕ Жабу</button></div><div class="sv-body">${EX.sheetHTML(l, g, key)}</div></div>`);
+  const v = U.el(`<div class="sheetview" role="dialog" aria-modal="true" aria-label="Жұмыс парағы"><div class="sv-bar"><b lang="kk">${U.esc(l.t)}</b><label class="sv-k"><input type="checkbox" ${key ? 'checked' : ''}> Жауаптарымен</label><button class="btn small" type="button" data-a="p">Басып шығару</button><button class="btn small ghost" type="button" data-a="x">Жабу</button></div><div class="sv-body">${EX.sheetHTML(l, g, key)}</div></div>`);
   document.body.appendChild(v); document.body.classList.add('sv-open');
   v.querySelector('[data-a=x]').onclick = EX.closeSheet;
   v.querySelector('[data-a=p]').onclick = () => EX.print('sheet');
