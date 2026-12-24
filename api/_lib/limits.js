@@ -1,44 +1,50 @@
-/* Шектеулер мен шығын есебі. Upstash Redis қосылса, есеп барлық серверлерге ортақ әрі тұрақты.
-   Redis болмаса, есеп әр сервер данасының жадында ғана жүреді (жұмсақ шектеу). */
+/* Шектеулер мен шығын есебі.
+   Есеп орны: Cloudflare Durable Object (бәріне ортақ әрі тұрақты) → Upstash Redis → сервер данасының жады (жуық). */
 const URL_ = () => process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
 const TOK = () => process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
 const mem = new Map();
-export const shared = () => !!(URL_() && TOK());
+let store = null;                                 // Durable Object қосылса, осында тұрады
+let unit = 'tok';                                 // шығын өлшемі: tok — токен, neu — Cloudflare нейроны
+export const useStore = (s, u) => { store = s || null; unit = u || 'tok'; };
+export const shared = () => !!store || !!(URL_() && TOK());
 const day = () => new Date().toISOString().slice(0, 10);
-const num = (k, d) => { const v = Number(process.env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
+export const num = (k, d) => { const v = Number(process.env[k]); return Number.isFinite(v) && v > 0 ? v : d; };
+const budget = () => unit === 'neu' ? num('DAILY_NEURON_LIMIT', 9500) : num('DAILY_TOKEN_LIMIT', 300000);
 
-async function redis(cmds) {
+async function redis(L) {
+  const cmds = L.flatMap(([k, by, ttl]) => by ? [['INCRBY', k, by], ['EXPIRE', k, ttl]] : [['GET', k], ['PING']]);
   const r = await fetch(URL_().replace(/\/$/, '') + '/pipeline', { method: 'POST', headers: { Authorization: `Bearer ${TOK()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds), signal: AbortSignal.timeout(3000) });
   if (!r.ok) throw new Error('redis ' + r.status);
-  return (await r.json()).map(x => x.result);
+  return (await r.json()).filter((_, i) => i % 2 === 0).map(x => Number(x.result) || 0);
 }
-function memAdd(key, by, ttl) {
-  const now = Date.now(); let e = mem.get(key);
-  if (!e || e.exp < now) { e = { v: 0, exp: now + ttl * 1000 }; mem.set(key, e); }
-  e.v += by; if (mem.size > 5000) for (const [k, x] of mem) if (x.exp < now) mem.delete(k);
-  return e.v;
+function memory(L) {
+  const now = Date.now();
+  return L.map(([k, by, ttl]) => {
+    let e = mem.get(k); if (e && e.exp <= now) { mem.delete(k); e = null; }
+    if (by) { if (!e) { e = { v: 0, exp: now + ttl * 1000 }; mem.set(k, e); } e.v += by; if (mem.size > 5000) for (const [q, x] of mem) if (x.exp < now) mem.delete(q); }
+    return e ? e.v : 0;
+  });
 }
-async function add(key, by, ttl) {
-  if (shared()) { try { return Number((await redis([['INCRBY', key, by], ['EXPIRE', key, ttl]]))[0]); } catch (e) { console.error('limits', e.message); } }
-  return memAdd(key, by, ttl);
-}
-async function get(keys) {
-  if (shared()) { try { return (await redis([['MGET', ...keys]]))[0].map(v => Number(v) || 0); } catch (e) { console.error('limits', e.message); } }
-  return keys.map(k => { const e = mem.get(k); return e && e.exp > Date.now() ? e.v : 0; });
+// L: [кілт, қосылатын сан, өмір сүру уақыты (с)]. Сан 0 болса, тек оқиды
+export async function count(L) {
+  if (store) { try { return await store.batch(L); } catch (e) { console.error('limits', e.message); } }
+  else if (URL_() && TOK()) { try { return await redis(L); } catch (e) { console.error('limits', e.message); } }
+  return memory(L);
 }
 
-/* Мектепте бүкіл сынып бір IP-мен шығады, сондықтан құрылғыға қатаң, IP-ге жұмсақ шектеу қойылған */
+/* Мектепте бүкіл сынып бір IP-мен шығады, сондықтан құрылғыға қатаң, IP-ге жұмсақ шектеу қойылған.
+   Күндік құрылғы шегі бір оқушының бүкіл сайттың тегін шегін тауысып қоюына жол бермейді. */
 export async function allow(ip, device) {
-  const win = Math.floor(Date.now() / 600000);
-  const [used] = await get([`tok:${day()}`]);
-  if (used >= num('DAILY_TOKEN_LIMIT', 300000)) return 'budget';
-  const [d, i] = await Promise.all([add(`dev:${device}:${win}`, 1, 700), add(`ip:${ip}:${win}`, 1, 700)]);
-  return d > num('DEVICE_LIMIT', 20) || i > num('IP_LIMIT', 200) ? 'rate_limited' : '';
+  const win = Math.floor(Date.now() / 600000), d = day();
+  const [used, dev, net, mine] = await count([[`${unit}:${d}`, 0], [`dev:${device}:${win}`, 1, 700], [`ip:${ip}:${win}`, 1, 700], [`dd:${device}:${d}`, 1, 90000]]);
+  if (used >= budget()) return 'budget';
+  if (dev > num('DEVICE_LIMIT', 20) || net > num('IP_LIMIT', 200)) return 'rate_limited';
+  return mine > num('DEVICE_DAILY', 60) ? 'device_day' : '';
 }
-export const spend = (tokens, mode) => Promise.all([add(`tok:${day()}`, Math.max(0, Math.round(tokens)), 40 * 86400), add(`req:${day()}:${mode}`, 1, 40 * 86400)]);
+export const spend = (cost, mode) => count([[`${unit}:${day()}`, Math.max(0, Math.ceil(cost || 0)), 40 * 86400], [`req:${day()}:${mode}`, 1, 40 * 86400]]);
 export async function usage(n = 7) {
-  const days = Array.from({ length: n }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)), modes = ['teacher', 'coder', 'test', 'progress'];
-  const v = await get(days.flatMap(d => [`tok:${d}`, ...modes.map(m => `req:${d}:${m}`)]));
-  return { shared: shared(), limit: num('DAILY_TOKEN_LIMIT', 300000), days: days.map((d, i) => ({ day: d, tokens: v[i * 5], requests: Object.fromEntries(modes.map((m, k) => [m, v[i * 5 + 1 + k]])) })) };
+  const days = Array.from({ length: n }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)), modes = ['teacher', 'coder', 'test', 'progress', 'plan', 'voice'], W = modes.length + 1;
+  const v = await count(days.flatMap(d => [`${unit}:${d}`, ...modes.map(m => `req:${d}:${m}`)]).map(k => [k, 0]));
+  return { shared: shared(), unit, limit: budget(), days: days.map((d, i) => ({ day: d, used: v[i * W], requests: Object.fromEntries(modes.map((m, k) => [m, v[i * W + 1 + k]])) })) };
 }
-export const _reset = () => mem.clear();
+export const _reset = () => { mem.clear(); store = null; unit = 'tok'; };

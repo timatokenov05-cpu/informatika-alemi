@@ -78,5 +78,5 @@ test('прогресс режимі статистиканы жеткізеді'
 test('шығын есебі тек ADMIN_TOKEN арқылы ашылады', async () => {
   await call(ask()); const u = h => USAGE(new Request('https://x/api/usage', { headers: h }));
   assert.equal((await u({})).status, 403); process.env.ADMIN_TOKEN = 'admin1'; assert.equal((await u({ authorization: 'Bearer wrong1' })).status, 403);
-  const j = await (await u({ authorization: 'Bearer admin1' })).json(); assert.equal(j.days[0].tokens, 50); assert.equal(j.days[0].requests.teacher, 1);
+  const j = await (await u({ authorization: 'Bearer admin1' })).json(); assert.equal(j.days[0].used, 50); assert.equal(j.days[0].requests.teacher, 1);
 });
