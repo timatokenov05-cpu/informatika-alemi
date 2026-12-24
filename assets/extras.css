@@ -34,7 +34,6 @@
 .ide-tip{margin:0;font-size:12.5px;color:#6a7fa6}
 
 /* ===== Инфографика ===== */
-.info .ch,.sheet .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .ig{--c:#4fb3ff;--cd:#1f5fa0;--cl:#e4f4ff;border-radius:20px;padding:20px;background:#fff;border:3px solid var(--cl);display:grid;gap:16px;color:#16305e;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .ig-h{display:flex;align-items:center;gap:14px;background:var(--cl);border-radius:16px;padding:14px 16px}
 .ig-rb svg{width:62px;height:62px}
@@ -224,7 +223,7 @@ body.sv-open{overflow:hidden}
   body[data-print=sheet] .sv-bar{display:none}
   body[data-print=sheet] .sv-body{padding:0;overflow:visible}
   body[data-print=sheet] .wsht{box-shadow:none;padding:0;width:auto}
-  body[data-print=info] #app>*:not(.info){display:none!important}
+  body[data-print=info] #app>*:not(#theory),body[data-print=info] #theory>*:not(.info){display:none!important}
   body[data-print=info] .info{display:block!important;box-shadow:none;border:0;padding:0}
   body[data-print=info] .info .ch{display:none}
   body[data-print=info] .ig{break-inside:auto}

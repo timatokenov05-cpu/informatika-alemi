@@ -1,0 +1,47 @@
+/* ИнфоAI сервері (Vercel Functions). GET — күйі, POST — сұраныс. Оқушының хабарламалары сақталмайды. */
+import { MODES, parseRequest, buildPrompt, parseQuiz } from './_lib/core.js';
+import { allow, spend } from './_lib/limits.js';
+import { complete, configured, AIError } from './_lib/provider.js';
+
+const ORIGINS = () => (process.env.ALLOWED_ORIGINS || 'https://timatokenov05-cpu.github.io').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+const STATUS = { bad_request: 400, too_long: 413, origin: 403, rate_limited: 429, budget: 429, not_configured: 503, auth: 503, busy: 503, timeout: 504, upstream: 502, empty: 502 };
+
+function cors(request) {
+  const o = request.headers.get('origin'); if (!o) return null;
+  let same = false; try { same = new URL(o).host === (request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host); } catch (e) { }
+  return same || ORIGINS().includes(o) ? { 'Access-Control-Allow-Origin': o, Vary: 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : null;
+}
+const reply = (body, status, h) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...h } });
+const fail = (code, h) => reply({ ok: false, code }, STATUS[code] || 500, h);
+
+export async function OPTIONS(request) { const h = cors(request); return new Response(null, { status: h ? 204 : 403, headers: h || {} }); }
+export async function GET(request) { return reply({ ok: true, ready: configured() }, 200, cors(request) || {}); }
+
+export async function POST(request) {
+  const h = cors(request); if (!h) return fail('origin');
+  let body; try { const t = await request.text(); if (t.length > 60000) return fail('too_long', h); body = JSON.parse(t); } catch (e) { return fail('bad_request', h); }
+  const r = parseRequest(body); if (r.error) return fail(r.error, h);
+  if (!configured()) return fail('not_configured', h);
+  const ip = (request.headers.get('x-real-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0] || 'unknown').trim().slice(0, 60);
+  const device = String(body.device || '').replace(/[^\w-]/g, '').slice(0, 40) || 'ip-' + ip;
+  const stop = await allow(ip, device); if (stop) return fail(stop, h);
+  let tokens = 0;
+  try {
+    const p = buildPrompt(r), max = r.mode === 'test' ? Math.min(MODES.test.max, 900 + r.test.n * 330) : MODES[r.mode].max;
+    if (r.mode !== 'test') { const a = await complete({ ...p, max }); tokens += a.tokens; return reply({ ok: true, text: a.text, cut: a.cut }, 200, h); }
+    // Тест: құрылымы тексеріледі, жетіспесе бір рет қайта сұралады
+    let quiz = null;
+    for (let i = 0; i < 2; i++) {
+      const have = quiz ? quiz.questions : [], left = r.test.n - have.length, req = i ? buildPrompt({ ...r, test: { ...r.test, n: left, avoid: [...r.test.avoid, ...have.map(q => q.q)] } }) : p;
+      const a = await complete({ ...req, max }); tokens += a.tokens;
+      const q = parseQuiz(a.text, left, [...r.test.avoid, ...have.map(x => x.q)]);
+      if (q) quiz = quiz ? { title: quiz.title, questions: [...quiz.questions, ...q.questions] } : q;
+      if (quiz && quiz.questions.length >= r.test.n * 0.8) break;
+    }
+    return quiz && quiz.questions.length >= Math.min(3, r.test.n) ? reply({ ok: true, quiz }, 200, h) : fail('empty', h);
+  } catch (e) {
+    tokens += e.tokens || 0;
+    if (!(e instanceof AIError)) console.error('chat', e.message);
+    return fail(e instanceof AIError ? e.code : 'upstream', h);
+  } finally { await spend(tokens, r.mode).catch(() => { }); }
+}

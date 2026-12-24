@@ -33,9 +33,9 @@ function starSVG(on) {
   return `<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="${on ? '#ffd23f' : '#dce6f2'}" stroke="${on ? '#e0a800' : '#c6d3e3'}" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 }
 
-const PRAISE = ['Керемет!', 'Жарайсың!', 'Тамаша!', 'Дәл таптың!', 'Ақылдысың!', 'Мықты!', 'Бәрекелді!', 'Солай жалғастыр!'];
-const CHEER = ['Ештеңе етпейді, түсіндірмесін оқы.', 'Қателік — үйренудің бір бөлігі!', 'Сабыр, сен міндетті түрде шешесің!', 'Ойланып көрейік бірге.'];
-const LEVELS = [['e', 'Оңай', 'бастау үшін'], ['m', 'Орташа', 'шеберлікке'], ['h', 'Қиын', 'чемпиондарға']];
+const PRAISE = ['Дұрыс!', 'Керемет!', 'Жарайсың!', 'Тамаша!', 'Дәл таптың!', 'Бәрекелді!'];
+const CHEER = ['Түсіндірмесін оқып, қайта көр.', 'Қателік — үйренудің бір бөлігі.', 'Асықпа, бәрі шығады.'];
+const LEVELS = [['e', 'Оңай', 'бастау үшін'], ['m', 'Орташа', 'шеберлікке'], ['h', 'Қиын', 'ұпайы көбірек']];
 
 /* Ойын терезесі */
 const Shell = {
@@ -63,6 +63,7 @@ const Shell = {
   },
   close() {
     this.cleanup();
+    const f = this.onclose; this.onclose = null; if (this.ov && f) f();
     if (this.ov) { this.ov.remove(); this.ov = null; document.body.style.overflow = ''; document.removeEventListener('keydown', this.onKey); }
   },
   cleanup() { (this.cleans || []).forEach(f => { try { f(); } catch (e) { } }); this.cleans = []; },
@@ -75,13 +76,13 @@ const Shell = {
   },
   intro() {
     this.cleanup(); this.hudEl.textContent = '';
-    const g = this.game, d = this.lesson.d || {};
+    const g = this.game, d = this.lesson.d || {}, best = (Store.s.lessons[this.lesson.id] || {}).g || {};
     this.body.innerHTML = `<div class="intro"><div class="bigi" aria-hidden="true">${g.icon}</div><h2>${U.esc(g.name)}</h2>
-      <div class="story"><p><b>Оқиға:</b> ${U.esc(d.story || g.story)}</p><p><b>Мақсат:</b> ${U.esc(d.goal || g.goal)}</p><p><b>Қалай ойнаймын:</b> ${U.esc(g.how)}</p></div>
-      <b>Деңгейді таңда:</b>
-      <div class="lvls">${LEVELS.map(([k, n, s]) => `<button class="lv lv-${k}" data-lv="${k}">${n}<small>${s}</small></button>`).join('')}</div></div>`;
+      <div class="story" lang="kk"><p><b>Оқиға:</b> ${U.esc(d.story || g.story)}</p><p><b>Мақсат:</b> ${U.esc(d.goal || g.goal)}</p><p><b>Қалай ойнаймын:</b> ${U.esc(g.how)}</p></div>
+      <b>Деңгейді таңда</b>
+      <div class="lvls">${LEVELS.map(([k, n, s]) => `<button class="lv lv-${k}" data-lv="${k}">${n}<small>${best[k] ? '★'.repeat(best[k]) : s}</small></button>`).join('')}</div></div>`;
     this.body.querySelectorAll('.lv').forEach(b => b.onclick = () => this.play(b.dataset.lv));
-    this.say(`Сәлем! Мен Бит роботпын. <small>Деңгей таңда да, бастайық!</small>`);
+    this.say('Сәлем! Мен Бит роботпын. <small>Деңгей таңда да, бастайық!</small>');
   },
   play(lv) {
     this.cleanup(); this.lv = lv; this.plays++;
@@ -98,10 +99,10 @@ const Shell = {
       },
       bad(why, el, block) {
         self.mist++; U.flash(el, false);
-        self.say(`<b>Қате.</b> ${U.esc(why || '')}<small>${U.esc(U.pick(Math.random, CHEER))}</small>`, 'sad', 'is-bad');
+        self.say(`<b>Қате.</b> <span lang="kk">${U.esc(why || '')}</span><small>${U.esc(U.pick(Math.random, CHEER))}</small>`, 'sad', 'is-bad');
         if (!block) return Promise.resolve();
         return new Promise(res => {
-          const b = U.el('<button class="btn green">Түсінікті ▶</button>');
+          const b = U.el('<button class="btn">Түсінікті</button>');
           b.onclick = () => { b.remove(); self.say('Жалғастырамыз!'); res(); };
           self.foot.appendChild(b); b.focus();
         });
@@ -111,23 +112,24 @@ const Shell = {
       get mistakes() { return self.mist; },
       done(stars) { self.result(stars); }
     };
-    this.say(`${lname} деңгей. Бастадық! <small>${U.esc(this.game.goal)}</small>`);
+    this.say(`${lname} деңгей. Бастадық! <small lang="kk">${U.esc(this.game.goal)}</small>`);
     try { this.game.start(this.body, this.lesson.d || {}, api); }
-    catch (e) { console.error(e); this.body.innerHTML = '<p>Ойынды жүктеу кезінде қате шықты.</p>'; }
+    catch (e) { console.error(e); this.body.innerHTML = '<div class="empty"><p>Ойын жүктелмеді. Терезені жауып, қайта аш.</p></div>'; }
   },
   result(stars) {
     this.cleanup();
     const m = this.mist;
     if (stars == null) stars = m === 0 ? 3 : m <= 2 ? 2 : 1;
-    const msg = stars === 3 ? 'Керемет нәтиже!' : stars === 2 ? 'Жақсы! Тағы сәл жаттықсаң — 3 жұлдыз!' : 'Бастама жақсы! Қайта ойнап көр.';
+    const msg = stars === 3 ? 'Керемет нәтиже!' : stars === 2 ? 'Жақсы! Үш жұлдызға сәл қалды' : 'Бастама жақсы! Қайта ойнап көр';
+    const xp = Store.game(this.lesson.id, this.lv, stars);
     const nx = this.lv === 'e' ? 'm' : this.lv === 'm' ? 'h' : null;
     this.body.innerHTML = `<div class="result"><div class="stars">${[1, 2, 3].map(i => starSVG(i <= stars)).join('')}</div>
-      <h2>${msg}</h2><p>Қате саны: <b>${m}</b></p>
-      <div class="row"><button class="btn yellow" data-a="again">↻ Қайта ойнау</button>${nx ? '<button class="btn green" data-a="next">Келесі деңгей ▶</button>' : ''}<button class="btn ghost" data-a="lv">Деңгейлер</button></div></div>`;
+      <h2>${msg}</h2><p>Қате саны: <b>${m}</b>${xp ? `. Жиналды: <b>+${xp} XP</b>` : ''}</p>
+      <div class="row"><button class="btn ghost" data-a="again">Қайта ойнау</button>${nx ? '<button class="btn" data-a="next">Келесі деңгей</button>' : ''}<button class="btn ghost" data-a="lv">Деңгейлер</button></div></div>`;
     this.body.querySelector('[data-a=again]').onclick = () => this.play(this.lv);
     if (nx) this.body.querySelector('[data-a=next]').onclick = () => this.play(nx);
     this.body.querySelector('[data-a=lv]').onclick = () => this.intro();
-    this.say(stars === 3 ? '<b>Ура! Сен — нағыз информатик!</b>' : '<b>Жарайсың!</b> <small>Қате жасаған жерлеріңді есте сақта.</small>', stars === 3 ? 'wow' : 'happy', 'is-ok');
+    this.say(stars === 3 ? '<b>Бірде-бір қате жоқ!</b>' : '<b>Ойын аяқталды.</b> <small>Қателескен жерлеріңді есіңе түсір.</small>', stars === 3 ? 'wow' : 'happy', 'is-ok');
     this.hudEl.textContent = '★'.repeat(stars);
   }
 };
