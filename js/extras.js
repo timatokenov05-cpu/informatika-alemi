@@ -238,7 +238,7 @@ EX.bindIDE = (root, l) => {
     busy = false; bRun.disabled = false;
   };
   // Код бөлек оқшауланған бетте (run.html) іске қосылады: сайттың деректеріне де, баптауына да қолы жетпейді
-  const webRun = () => { const f = box.querySelector('.ide-frame'), n = f.cloneNode(false), code = ta.value; const on = e => { if (!n.isConnected) return removeEventListener('message', on); if (e.source !== n.contentWindow || e.data !== 'ready') return; removeEventListener('message', on); n.contentWindow.postMessage(code, '*'); }; addEventListener('message', on); n.src = 'run.html'; f.replaceWith(n); };
+  const webRun = () => { const f = box.querySelector('.ide-frame'); if (window.IA_PREVIEW) { f.srcdoc = ta.value; return; } const n = f.cloneNode(false), code = ta.value; const on = e => { if (!n.isConnected) return removeEventListener('message', on); if (e.source !== n.contentWindow || e.data !== 'ready') return; removeEventListener('message', on); n.contentWindow.postMessage(code, '*'); }; addEventListener('message', on); n.src = 'run.html'; f.replaceWith(n); };
   const run = () => busy ? 0 : lang === 'py' ? pyRun() : lang === 'sql' ? sqlRun() : webRun();
 
   bRun.onclick = run;

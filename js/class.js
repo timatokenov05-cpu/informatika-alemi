@@ -2,10 +2,11 @@
 'use strict';
 var ClassUI = {
   KEY: 'ia:teacher',
-  ERR: { no_class: 'Мұндай код жоқ. Мұғалімнен қайта сұра.', closed: 'Мұғалім сыныпқа қосылуды жауып қойған.', full: 'Сыныпта орын жоқ (60 оқушы).', nick_taken: 'Бұл ат бос емес. Тегіңнің бірінші әрпін қос.', bad_nick: 'Кемінде екі әріп жаз.', removed: 'Мұғалім сені сыныптан шығарған немесе сынып өшірілген.', denied: 'Кілт дұрыс емес.', rate_limited: 'Сұраныс тым көп. 10 минуттан кейін қайталап көр.', many_tasks: '20 тапсырма берілген. Ескісін өшіріңіз.', network: 'Сервермен байланыс жоқ. Интернетті тексер.', not_configured: 'Сынып функциясы серверде қосылмаған.' },
+  ERR: { preview: 'Сыныптар бұл алдын ала көріністе жұмыс істемейді, тек сайттың өзінде.', no_class: 'Мұндай код жоқ. Мұғалімнен қайта сұра.', closed: 'Мұғалім сыныпқа қосылуды жауып қойған.', full: 'Сыныпта орын жоқ (60 оқушы).', nick_taken: 'Бұл ат бос емес. Тегіңнің бірінші әрпін қос.', bad_nick: 'Кемінде екі әріп жаз.', removed: 'Мұғалім сені сыныптан шығарған немесе сынып өшірілген.', denied: 'Кілт дұрыс емес.', rate_limited: 'Сұраныс тым көп. 10 минуттан кейін қайталап көр.', many_tasks: '20 тапсырма берілген. Ескісін өшіріңіз.', network: 'Сервермен байланыс жоқ. Интернетті тексер.', not_configured: 'Сынып функциясы серверде қосылмаған.' },
   err(c) { return this.ERR[c] || 'Бірдеңе дұрыс болмады. Кейінірек қайталап көр.'; },
   url() { return String((window.IA_CONFIG || {}).aiUrl || '').replace(/\/api\/chat\/?$/, '/api/class'); },
   async api(b) {
+    if (window.IA_PREVIEW) return { ok: false, code: 'preview' };
     const u = this.url(); if (!/\/api\/class$/.test(u)) return { ok: false, code: 'not_configured' };
     try { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }); return await r.json(); } catch (e) { return { ok: false, code: 'network' }; }
   },
