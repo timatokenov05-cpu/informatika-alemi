@@ -56,7 +56,7 @@ function videoHTML(l) {
   if (yt) {
     const id = yt[1], href = `https://www.youtube.com/watch?v=${id}`;
     const embed = /^https?:$/.test(location.protocol) && location.origin !== 'null' && !/claude|anthropic/.test(location.hostname);
-    const thumb = `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="ytin"><span class="ytplay">${icon('play')}</span><b lang="kk">${U.esc(l.t)}</b>${embed ? '' : '<span>Видео YouTube-та ашылады</span>'}</span>`;
+    const thumb = `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-soft><span class="ytin"><span class="ytplay">${icon('play')}</span><b lang="kk">${U.esc(l.t)}</b>${embed ? '' : '<span>Видео YouTube-та ашылады</span>'}</span>`;
     // Бет жылдам ашылуы үшін ойнатқыш батырма басылғанда ғана жүктеледі
     if (embed) return `<button class="video ytcard" type="button" data-yt="${id}" aria-label="Видеоны көру">${thumb}</button><div class="vlink"><a href="${href}" target="_blank" rel="noopener">YouTube-та ашу</a></div>`;
     return `<a class="video ytcard" href="${href}" target="_blank" rel="noopener">${thumb}</a>`;
@@ -86,7 +86,7 @@ async function lessonPage(id, token) {
   const [g, l] = ALL[ix], w = WORLD[l.world];
   setTheme(g); document.title = `${l.t}. ${g.n}-сынып`;
   app.innerHTML = '<div class="loading" role="status">Сабақ жүктелуде…</div>';
-  try { await Data.need([g.n]); } catch (e) { return token.ok() && PageErr(() => route()); }
+  try { await Data.lesson(g.n); } catch (e) { return token.ok() && PageErr(() => route()); }
   if (!token.ok()) return;
   const P = window.PLUS[id], pv = (ALL[ix - 1] || [])[1], nx = (ALL[ix + 1] || [])[1], qs = lessonQuestions(id), E = examplesHTML(l, P);
   Store.visit(id);
@@ -102,7 +102,7 @@ async function lessonPage(id, token) {
   const $ = q => app.querySelector(q);
   const refresh = () => { const r = $('#result'); if (r) { r.innerHTML = summaryHTML(l, nx); jumps(r); } };
   const jumps = root => root.querySelectorAll('[data-to]').forEach(a => a.onclick = e => { e.preventDefault(); const t = document.getElementById(a.dataset.to); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  jumps(app); bindVideo(app, l); EX.bind(app, l, g);
+  jumps(app); bindVideo(app, l); app.querySelectorAll('img[data-soft]').forEach(i => { i.onerror = () => i.remove(); }); EX.bind(app, l, g);
   if ($('#play')) $('#play').onclick = () => { Shell.open(l, g); Shell.onclose = refresh; };
   if ($('#print')) $('#print').onclick = () => window.print();
   const rb = $('#readbtn');

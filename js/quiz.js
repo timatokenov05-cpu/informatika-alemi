@@ -117,7 +117,7 @@ const Exam = {
       done({ all, c: res.rec.c, pc: res.pc, xp: res.rec.xp, sec: res.rec.sec, timeout });
     };
     if (left() <= 0) return finish(true);
-    document.body.classList.add('in-exam'); AI.close();   // емтихан кезінде көмекші жасырылады
+    document.body.classList.add('in-exam'); if (window.AI) AI.close();   // емтихан кезінде көмекші жасырылады
     const draw = () => {
       const it = X.items[X.i], n = X.items.length, filled = X.ans.filter(a => a.length).length;
       box.innerHTML = `<div class="ex-top"><span class="qclock ${left() < 60 ? 'low' : ''}">${icon('clock')}<b>${fmtTime(Math.max(0, left()))}</b></span><span>Жауап берілді: ${filled}&nbsp;/&nbsp;${n}</span><button class="btn small ghost" type="button" data-a="fin">Аяқтау</button></div>

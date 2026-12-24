@@ -68,7 +68,7 @@ test('уақыт бітті, провайдер бос емес, бос жауа
 });
 const Q = (n, k = 0) => ({ q: `${n + k}-сұрақ: нәтиже қандай?`, right: ['A'], wrong: ['B', 'C', 'D'], why: 'себебі', level: 'e' });
 test('тест: JSON тексеріледі, жетпегені қайта сұралады, қайталанбайды', async () => {
-  let k = 0; behave = (q, s) => { k++; say('```json\n' + JSON.stringify({ title: 'Python', questions: k === 1 ? [Q(1), Q(1), Q(2), { q: 'бүлінген', right: ['A'], wrong: ['A'] }] : [Q(2), Q(3), Q(4), Q(5)] }) + '\n```')(q, s); };
+  let k = 0; behave = (q, s) => { if (/Реши тест/.test(last.body.messages[0].content)) return say('-')(q, s); k++; say('```json\n' + JSON.stringify({ title: 'Python', questions: k === 1 ? [Q(1), Q(1), Q(2), { q: 'бүлінген', right: ['A'], wrong: ['A'] }] : [Q(2), Q(3), Q(4), Q(5)] }) + '\n```')(q, s); };
   const j = await (await call({ mode: 'test', device: 'd', test: { grade: 7, topic: 'Python. Шартты операторлар', n: 5 } })).json();
   assert.equal(j.ok, true); assert.equal(j.quiz.questions.length, 5); assert.equal(new Set(j.quiz.questions.map(x => x.q)).size, 5); assert.equal(k, 2);
 });

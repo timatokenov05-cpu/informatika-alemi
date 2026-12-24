@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8"><title>Нәтиже</title>
+<script>/* Оқушының HTML кодын оқшауланған терезеде көрсету: сайттың деректеріне қолы жетпейді */
+addEventListener('message', function on(e) { if (e.source !== parent || typeof e.data !== 'string') return; removeEventListener('message', on); document.open(); document.write(e.data); document.close(); });
+parent.postMessage('ready', '*');</script></head><body></body></html>

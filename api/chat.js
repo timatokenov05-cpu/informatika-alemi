@@ -1,5 +1,5 @@
 /* ИнфоAI сервері (Cloudflare Workers немесе Vercel Functions). GET — күйі, POST — сұраныс. Оқушының хабарламалары сақталмайды. */
-import { MODES, parseRequest, buildPrompt, parseQuiz, parsePlan, FIX_VOICE } from './_lib/core.js';
+import { MODES, parseRequest, buildPrompt, parseQuiz, parsePlan, FIX_VOICE, checkPrompt, applyCheck } from './_lib/core.js';
 import { allow, spend } from './_lib/limits.js';
 import { complete, configured, features, transcribe, canStream, stream, AIError } from './_lib/provider.js';
 
@@ -47,8 +47,9 @@ export async function POST(request) {
     for (let i = 0; i < 2; i++) {
       const have = quiz ? quiz.questions : [], left = r.test.n - have.length, req = i ? buildPrompt({ ...r, test: { ...r.test, n: left, avoid: [...r.test.avoid, ...have.map(q => q.q)] } }) : p;
       const a = await complete({ ...req, max }); cost += a.cost;
-      const q = parseQuiz(a.text, left, [...r.test.avoid, ...have.map(x => x.q)]);
-      if (q) quiz = quiz ? { title: quiz.title, questions: [...quiz.questions, ...q.questions] } : q;
+      const q = parseQuiz(a.text, left + 2, [...r.test.avoid, ...have.map(x => x.q)]);
+      if (q) { const c = checkPrompt(q.questions), v = await complete({ system: c.system, messages: c.messages, max: 60 + q.questions.length * 14, temp: 0 }).catch(e => ({ text: '', cost: e.cost || 0 })); cost += v.cost; q.questions = applyCheck(v.text, c.Q).slice(0, left); }
+      if (q && q.questions.length) quiz = quiz ? { title: quiz.title, questions: [...quiz.questions, ...q.questions] } : q;
       if (quiz && quiz.questions.length >= r.test.n * 0.8) break;
     }
     return quiz && quiz.questions.length >= Math.min(3, r.test.n) ? reply({ ok: true, quiz }, 200, h) : fail('empty', h);

@@ -83,3 +83,10 @@ test('сынып: құру, қосылу, прогресс, тапсырма, ш
 });
 test('сынып кодын таңдап табу тоқтатылады', async () => { const e = env({ ROOM: fakeRooms() }); let last; for (let i = 0; i < 43; i++) last = await worker.fetch(new Request('https://x.workers.dev/api/class', { method: 'POST', headers: { origin: SITE, 'cf-connecting-ip': '6.6.6.6' }, body: JSON.stringify({ op: 'join', code: newCode(), nick: 'Бұзақы' }) }), e); assert.equal(last.status, 429); });
 test('код пен статистика тазаланады', () => { assert.equal(cleanCode('abc-234'), 'ABC234'); assert.equal(cleanCode('ABC10O'), ''); assert.deepEqual(stats({ xp: 'zz', pc: 900, worlds: null, weak: 'x', tasks: [] }).pc, 100); });
+
+test('тест өзін-өзі тексереді: кілті қате сұрақ алынып тасталады', async () => {
+  const Q = [1, 2, 3, 4, 5, 6, 7].map(i => ({ q: `${i}-сұрақ қандай?`, right: ['дұрыс' + i], wrong: ['қате', 'теріс', 'бұрыс'] })); let n = 0;
+  behave = b => { n++; if (/Реши тест/.test(b.messages[0].content)) return openai(JSON.stringify({ a: b.messages[1].content.split('\n\n').map((x, i) => i === 1 ? ['A', 'B'] : [x.split('\n').find(l => /дұрыс/.test(l))[0]]) })); return openai(JSON.stringify({ title: 'T', questions: Q })); };
+  const j = await (await post({ mode: 'test', device: 'd', test: { grade: 7, topic: 'Python', n: 5 } })).json(); assert.equal(n, 2); assert.deepEqual(j.quiz.questions.map(x => x.q[0]), ['1', '3', '4', '5', '6']);
+});
+test('код жолдары модельге нөмірленіп беріледі', async () => { await post({ mode: 'coder', device: 'd', messages: [{ role: 'user', content: 'Талда:\n```python\nn = 5\nif n > 3\n```' }] }); assert.match(seen.b.messages.at(-1).content, /1\| n = 5\n2\| if n > 3\n```/); });

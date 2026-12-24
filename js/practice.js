@@ -89,8 +89,8 @@ const bankList = (type, c) => {
 const bank = (type, c) => c.idx != null ? Object.assign({ i: c.idx }, window.TASKS[type][c.idx]) : (c.list = c.list || bankList(type, c))[c.k % c.list.length];
 
 const SHAPE = { st: 'Басы немесе соңы', io: 'Енгізу мен шығару', act: 'Амал', if: 'Шарт' };
-const TRAIN = {
-  devices: { name: 'Жұбын тап', icon: 'gear', about: 'Құрылғыны қызметімен сәйкестендір', make(c) {
+var TRAIN = {
+  devices: { make(c) {
     const T = window.TASKS.devices, n = { e: 4, m: 5, h: 6 }[c.lv]; let L = T.filter(x => x.b === c.b && (!c.w || x.w === c.w));
     if (c.w && L.length < n) L = T.filter(x => x.w === c.w && x.b <= c.b);
     const set = U.shuffle(L, c.r).slice(0, n).map(x => x.p), R = U.shuffle(set.map(p => p[2]), c.r);
@@ -105,7 +105,7 @@ const TRAIN = {
         api.check(() => { let ok = true; l.forEach((b, i) => { const good = R[m[i]] === set[i][2]; if (!good) ok = false; b.disabled = true; b.classList.remove('cur'); b.classList.add(good ? 'ok' : 'bad'); r[m[i]].classList.add(good ? 'ok' : 'bad'); }); r.forEach(b => b.disabled = true); return ok; });
       } };
   } },
-  order: { bank: true, name: 'Қадамдар реті', icon: 'list', about: 'Алгоритм қадамдарын ретімен орналастыр', make(c) {
+  order: { bank: true, make(c) {
     const x = bank('order', c), extra = c.lv === 'h' ? U.pick(c.r, U.pick(c.r, window.TASKS.order.filter(o => o.t !== x.t && o.b === x.b)).s.filter(z => !x.s.includes(z))) : null;
     const fixed = c.lv === 'e' ? 1 : 0; let sh = U.shuffle(x.s.slice(fixed), c.r); if (sh.every((v, i) => v === x.s[i + fixed])) sh.reverse(); if (extra) sh = U.shuffle([...sh, extra], c.r);
     return { id: x.i + '~' + c.lv, idx: x.i, q: `«${x.t}» алгоритмінің қадамдарын ретімен бас.${extra ? ' Бір қадам артық, оны таңдама.' : ''}`, right: x.s.map((t, i) => `${i + 1}) ${t}`).join('; '), why: x.why,
@@ -116,7 +116,7 @@ const TRAIN = {
         api.check(() => { B.forEach((b, i) => { b.disabled = true; const p = seq.indexOf(i); if (p >= 0) b.classList.add(sh[i] === x.s[p + fixed] ? 'ok' : 'bad'); }); return seq.every((i, p) => sh[i] === x.s[p + fixed]); });
       } };
   } },
-  flow: { bank: true, name: 'Блок-схема', icon: 'planet', about: 'Сызбадағы бос блоктарды толтыр', make(c) {
+  flow: { bank: true, make(c) {
     const x = bank('flow', c), all = [];
     const walk = L => L.forEach(n => { if (n[0] !== 'st' && n[0] !== 'en') all.push(n); if (n[2]) walk(n[2]); if (n[3]) walk(n[3]); }); walk(x.n);
     const cnt = Math.min(all.length, { e: 2, m: 3, h: all.length }[c.lv]), hide = new Set(U.shuffle(all, c.r).slice(0, cnt)), slots = all.filter(n => hide.has(n));
@@ -134,7 +134,7 @@ const TRAIN = {
         api.check(() => { let ok = true; S.forEach((b, i) => { const g = pal[v[i]] === slots[i][1]; if (!g) ok = false; b.disabled = true; b.classList.remove('cur'); b.classList.add(g ? 'ok' : 'bad'); }); P.forEach(b => b.disabled = true); return ok; });
       } };
   } },
-  code: { name: 'Кодтау', icon: 'lock', about: 'Хабарды шифрла немесе шифрын аш', make(c) {
+  code: { make(c) {
     const w = U.pick(c.r, WORDS), k = U.ri(c.r, 2, 5), la = U.pick(c.r, LATIN), kind = `${c.b}${c.lv}`;
     const table = (p, f) => `<div class="abc" lang="kk">${p.map(x => `<span><b>${x}</b>${f(x)}</span>`).join('')}</div>`, A = [...ALPHA];
     const mk = (q, right, why, extra = '') => Object.assign({ id: U.hash(q).toString(36), q, right, why }, typed(right), { html: extra + typed(right).html });
@@ -148,7 +148,7 @@ const TRAIN = {
     if (kind === '3m') { const a = U.ri(c.r, 1, 15), b = U.ri(c.r, 1, 15), f = x => x.toString(2).padStart(4, '0'); return mk(`XOR шифры: хабар ${f(a)}, кілт ${f(b)}. Шифрланған 4 битті жаз.`, f(a ^ b), `Биттер әртүрлі болса 1, бірдей болса 0: ${f(a)} ⊕ ${f(b)} = ${f(a ^ b)}.`); }
     const l2 = la.slice(0, 3); return mk(`ASCII коды екілік жүйеде (A = 01000001). Мәтінді оқы: ${[...l2].map(x => x.charCodeAt(0).toString(2).padStart(8, '0')).join(' ')}`, l2, `Соңғы 5 бит әріптің алфавиттегі орнын береді: ${l2}.`);
   } },
-  bin: { name: 'Екілік жүйе', icon: 'bolt', about: 'Сандарды аудар, биттерді қос', make(c) {
+  bin: { make(c) {
     const kind = `${c.b}${c.lv}`, R = (a, b) => U.ri(c.r, a, b), sum = v => v.toString(2).split('').map((x, i, a) => x === '1' ? 2 ** (a.length - 1 - i) : 0).filter(Boolean).join(' + ');
     const lamps = (v, n) => ({ id: 'l' + v, q: `Биттерді қосып, ${v} санын жина.`, right: v.toString(2).padStart(n, '0'), why: `${v} = ${sum(v)}`,
       html: `<div class="bits">${Array.from({ length: n }, (_, i) => `<button type="button" class="bit" aria-pressed="false"><b>0</b><small>${2 ** (n - 1 - i)}</small></button>`).join('')}</div><p class="bsum">Қосынды: <b>0</b></p>`,
@@ -163,7 +163,7 @@ const TRAIN = {
     if (kind === '3m') { const v = R(20, 255); return c.r() < 0.5 ? num('x' + v, `Екілік ${v.toString(2).padStart(8, '0')} санын он алтылық жүйеге аудар.`, v.toString(16).toUpperCase(), `Төрт-төрттен бөлеміз: ${v.toString(2).padStart(8, '0').replace(/(.{4})(.{4})/, '$1 | $2')} = ${v.toString(16).toUpperCase()}`) : num('h' + v, `Он алтылық ${v.toString(16).toUpperCase()} санын ондық жүйеге аудар.`, v, `${Math.floor(v / 16)} · 16 + ${v % 16} = ${v}`); }
     const a = R(20, 60), b = R(5, 19); return num(`s${a}-${b}`, `Екілік жүйеде азайт: ${a.toString(2)} − ${b.toString(2)}`, (a - b).toString(2), `${a} − ${b} = ${a - b}, екілік жүйеде ${(a - b).toString(2)}`);
   } },
-  pybug: { bank: true, name: 'Python кодындағы қате', icon: 'code', about: 'Қатесі бар жолды тауып, түзет', make(c) {
+  pybug: { bank: true, make(c) {
     const x = bank('pybug', c), O = U.shuffle([x.fix, ...x.no], c.r);
     return { id: x.i + '~', idx: x.i, q: 'Қатесі бар жолды тап.', right: `${x.bad + 1}-жол: ${x.fix.trim()}`, why: x.why,
       html: `<div class="cl">${x.c.map((t, i) => `<button type="button" class="cline" data-i="${i}" ${t ? '' : 'disabled'}><i>${i + 1}</i><code>${U.esc(t) || ' '}</code></button>`).join('')}</div><div class="fixes" hidden><p><b lang="kk">Дұрыс нұсқасын таңда</b></p>${O.map((t, i) => `<button type="button" class="qopt" data-k="${i}"><b>${'ABC'[i]}</b><span><code>${U.esc(t.trim())}</code></span></button>`).join('')}</div>`,
@@ -177,7 +177,7 @@ const TRAIN = {
         });
       } };
   } },
-  excel: { bank: true, name: 'Кесте формулалары', icon: 'chart', about: 'Excel формуласын толықтыр', make(c) {
+  excel: { bank: true, make(c) {
     const x = bank('excel', c), W = Math.max(...x.r.map(r => r.length)), [a, b] = x.f.split('__');
     return { id: x.i + '~', idx: x.i, q: x.q, right: x.a, why: x.why,
       html: `<div class="scroll"><table class="xl" lang="kk"><thead><tr><th></th>${Array.from({ length: W }, (_, i) => `<th>${'ABCDEFG'[i]}</th>`).join('')}</tr></thead><tbody>${x.r.map((r, y) => `<tr><th>${y + 1}</th>${Array.from({ length: W }, (_, i) => `<td class="${typeof r[i] === 'number' ? 'n' : ''}">${U.esc(r[i] == null ? '' : r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -187,7 +187,7 @@ const TRAIN = {
         api.check(() => { const v = i.value.trim(); i.disabled = true; const nrm = s => s.toUpperCase().replace(/\s/g, '').replace(/[АВСЕ]/g, q => ({ А: 'A', В: 'B', С: 'C', Е: 'E' }[q])); const ok = x.strict ? nrm(v) === nrm(x.strict) : Formula.equal(a + v + b, x.a, x.r); i.classList.add(ok ? 'ok' : 'bad'); return ok; });
       } };
   } },
-  logic: { name: 'Логика', icon: 'target', about: 'Жұмбақтар, шарттар және ақиқат кестелері', make(c) {
+  logic: { make(c) {
     if (c.b === 1 || c.lv === 'e' || (c.lv === 'm' && c.k % 2 === 0)) {
       const x = bank('logic', c), [q, a, no, why] = x.q; return Object.assign({ id: x.i + '~', idx: x.i, q, right: a, why }, choose(U.shuffle([a, ...no], c.r), a));
     }
@@ -198,19 +198,17 @@ const TRAIN = {
       html: `<table class="tt2"><thead><tr><th>${nm(0)}</th><th>${nm(1)}</th><th>F</th></tr></thead><tbody>${rows.map(([a, b]) => `<tr><td>${t(a)}</td><td>${t(b)}</td><td><button type="button" class="tcell">?</button></td></tr>`).join('')}</tbody></table>`,
       bind(root, api) { const B = [...root.querySelectorAll('.tcell')], val = B.map(() => null); B.forEach((b, i) => b.onclick = () => { val[i] = val[i] === null ? true : !val[i]; b.textContent = t(val[i]); b.classList.toggle('on', val[i]); api.ready(val.every(z => z !== null)); }); api.check(() => { let ok = true; B.forEach((b, i) => { b.disabled = true; const g = val[i] === !!f(...rows[i]); if (!g) ok = false; b.classList.add(g ? 'ok' : 'bad'); }); return ok; }); } };
   } },
-  sec: { bank: true, name: 'Қауіпсіздік жағдаяттары', icon: 'shield', about: 'Қалай әрекет ету керегін шеш', flat: true, make(c) {
+  sec: { bank: true, flat: true, make(c) {
     const x = bank('sec', c), good = x.o.find(o => o[1]); return Object.assign({ id: x.i + '~', idx: x.i, q: x.q, right: good[0], why: good[2] }, choose(U.shuffle(x.o.map(o => o[0]), c.r), good[0], t => x.o.find(o => o[0] === t)[2]));
   } }
 };
 
-const Practice = {
+var Practice = {
   N: 5, BANDS: [[1, '5–6-сынып'], [2, '7–9-сынып'], [3, '10–11-сынып']],
   async page(type, w, token, redo) {
     const T = TRAIN[type], W = WORLD[w]; if (!T) return notFound();
     setTheme(null); document.title = T.name;
     app.innerHTML = '<div class="loading" role="status">Тапсырмалар жүктелуде…</div>';
-    try { await Data.load('tasks'); } catch (e) { return token.ok() && PageErr(() => route()); }
-    if (!token.ok()) return;
     const cfg = { b: bandOf(myGrade() || 5), lv: T.flat ? 'm' : 'e' }; if (redo) Object.assign(cfg, { b: redo.b, lv: redo.lv });
     app.innerHTML = `<nav class="crumbs" aria-label="Жол"><a href="#practice">Практика</a>${W ? `<span>/</span><a href="#world-${W.id}">${W.name}</a>` : ''}</nav><header class="lhead"><h1>${T.name}</h1><p class="lead">${T.about}</p></header>
       <div class="opts1"><div class="seg" role="group" aria-label="Сынып">${this.BANDS.map(([b, t]) => `<button type="button" data-b="${b}">${t}</button>`).join('')}</div>${T.flat ? '' : `<div class="seg" role="group" aria-label="Қиындығы">${LEVELS.map(([k, t]) => `<button type="button" data-lv="${k}">${t}</button>`).join('')}</div>`}</div>
@@ -249,3 +247,4 @@ const Practice = {
     next();
   }
 };
+for (const k in TRAIN) Object.assign(TRAIN[k], TRAINS[k]);

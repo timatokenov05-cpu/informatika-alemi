@@ -1,7 +1,7 @@
 /* Негізгі стиль: түстер, қаріп, батырмалар. Одан кейін ойындардың стилі. Беттердің стилі app.css ішінде */
-@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/nunito-cyrillic-ext.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
-@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/nunito-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/nunito-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/n-cyrillic-ext.woff2) format('woff2');unicode-range:U+0492-0493,U+049A-049B,U+04A2-04A3,U+04AE-04AF,U+04BA-04BB,U+04D8-04D9,U+04E8-04E9}
+@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/n-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+04B0-04B1,U+2116}
+@font-face{font-family:'Nunito';font-weight:200 1000;font-display:swap;src:url(fonts/n-latin.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0,U+00AB,U+00B0-00B3,U+00B7,U+00BB,U+00D7,U+00F7,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2212}
 :root{
   color-scheme:light;
   --ink:#17233F;--ink2:#55627F;--line:#DDE3EE;--soft:#F4F6FB;--night:#131C42;

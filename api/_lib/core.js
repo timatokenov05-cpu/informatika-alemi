@@ -33,7 +33,8 @@ const MODE_PROMPT = {
 - Если есть ошибка: назови номер строки, тип ошибки (синтаксическая, логическая, во время работы) и причину. Потом покажи исправленный вариант.
 - Если ошибок нет, скажи об этом, объясни код по строкам и предложи одно улучшение.
 - Если просят задание, придумай его по уровню класса: условие, пример входных и выходных данных. Решение не показывай, пока ученик не попробует.
-- Используй только стандартные возможности Python, доступные школьнику.`,
+- Используй только стандартные возможности Python, доступные школьнику.
+- Код ученика передан с номерами строк в начале («1| »): номера бери оттуда, в своём ответе пиши код без них.`,
   progress: `Режим «Менің прогресім» (мой прогресс). Ты личный советник. Тебе передана статистика ученика в JSON из сохранённых данных сайта.
 - Называй только числа и темы, которые есть в этом JSON. Ничего не добавляй и не оценивай на глаз. Если данных мало или нет, так и скажи и предложи, с чего начать.
 - Структура: что получается, где трудности, что повторить, следующий шаг. Упоминай конкретные уроки из JSON по названию.
@@ -46,6 +47,7 @@ const MODE_PROMPT = {
 - У большинства вопросов один верный ответ и три неверных. В одном–двух вопросах можно два верных.
 - Проверь каждый ответ: он должен быть однозначно верным, а неверные варианты однозначно неверными и правдоподобными.
 - Вопросы разные по виду: понятие, пример из жизни, результат кода, поиск ошибки, расчёт.
+- Не пиши в вопросе, сколько верных ответов. Каждый вариант кода мысленно запусти: пустой блок после двоеточия и отсутствие отступа — это ошибка.
 - Не повторяй вопросы из списка «уже были» и не повторяйся внутри теста.
 - Код внутри вопроса пиши коротко, перенос строки как \\n.`,
   plan: `Режим «Оқу жоспары» (личный учебный план). Тебе дают список возможных заданий с id, причинами и число учебных дней. Составь из них план.
@@ -115,6 +117,8 @@ export function buildPrompt(r) {
   if (r.image) parts.push(IMAGE_PROMPT);
   if (r.spoken) parts.push(SPOKEN_PROMPT);
   if (r.mode === 'test') return { system: parts.filter((_, i) => i !== 0).join('\n\n'), messages: [{ role: 'user', content: `Класс: ${r.test.grade}. Тема: ${r.test.topic}. Количество вопросов: ${r.test.n >= 5 ? r.test.n + 2 : r.test.n}. Язык теста: ${r.test.lang === 'ru' ? 'русский' : 'казахский'}.${r.test.avoid.length ? `\nУже были:\n- ${r.test.avoid.join('\n- ')}` : ''}` }] };
+  // Код жолдарын нөмірлеу: модель жол нөмірін өзі санамайды
+  if (r.mode === 'coder') r = { ...r, msgs: r.msgs.map(m => m.role === 'user' ? { ...m, content: m.content.replace(/```python\n([\s\S]*?)\n?```/g, (_, c) => '```python\n' + c.split('\n').map((x, i) => `${i + 1}| ${x}`).join('\n') + '\n```') } : m) };
   const msgs = r.image ? r.msgs.map((m, i) => i === r.msgs.length - 1 ? { role: 'user', content: [{ type: 'text', text: m.content }, { type: 'image_url', image_url: { url: r.image } }] } : m) : r.msgs;
   return { system: parts.join('\n\n'), messages: msgs };
 }
@@ -150,4 +154,16 @@ export function parsePlan(text, p) {
   if (!days.length) return null;
   while (days.length < p.days && left.size) { const [id] = left.keys(); left.delete(id); days.push({ items: [{ id, why: '' }] }); }
   return { summary: str(j.summary, 700).trim(), days };
+}
+
+/* Тестті тексеру: модель сұрақтарды жауап кілтін көрмей шешеді. Кілтпен сәйкес келмеген сұрақ оқушыға шықпайды */
+export function checkPrompt(questions, rnd = Math.random) {
+  const Q = questions.map(q => ({ q, opts: [...q.right, ...q.wrong].map(o => [rnd(), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]) }));
+  return { Q, system: 'Ты внимательный учитель информатики. Реши тест. Для каждого вопроса выбери все верные варианты. Код мысленно выполни построчно. Если вопрос некорректен или однозначного ответа нет, верни пустой список. Ответ: только JSON вида {"a":[["B"],["A","C"],[]]}, по одному списку букв на вопрос, без пояснений.',
+    messages: [{ role: 'user', content: Q.map((x, i) => `${i + 1}. ${x.q.q}\n${x.opts.map((o, k) => `${'ABCDEFGH'[k]}) ${o}`).join('\n')}`).join('\n\n') }] };
+}
+export function applyCheck(text, Q) {
+  const t = String(text); let j; try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { return Q.map(x => x.q); }
+  if (!j || !Array.isArray(j.a) || j.a.length !== Q.length) return Q.map(x => x.q);
+  return Q.filter((x, i) => { const got = new Set((Array.isArray(j.a[i]) ? j.a[i] : []).map(l => x.opts['ABCDEFGH'.indexOf(String(l).trim().charAt(0).toUpperCase())])); return got.size === x.q.right.length && x.q.right.every(o => got.has(o)); }).map(x => x.q);
 }

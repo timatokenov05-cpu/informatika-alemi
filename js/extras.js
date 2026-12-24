@@ -1,7 +1,7 @@
 /* Онлайн компилятор (Python, SQL, HTML), инфографика және басылатын жұмыс парағы */
 'use strict';
 
-const EX = {};
+var EX = {};
 EX.PY = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 EX.SQLJS = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/';
 EX.age = g => g.n <= 6 ? 1 : g.n <= 9 ? 2 : 3;
@@ -237,7 +237,8 @@ EX.bindIDE = (root, l) => {
     } catch (e) { status(''); res.innerHTML = ''; res.appendChild(pre('ide-x', 'SQLite жүктелмеді. Интернет байланысын тексеріп, қайталап көр.')); }
     busy = false; bRun.disabled = false;
   };
-  const webRun = () => { box.querySelector('.ide-frame').srcdoc = ta.value; };
+  // Код бөлек оқшауланған бетте (run.html) іске қосылады: сайттың деректеріне де, баптауына да қолы жетпейді
+  const webRun = () => { const f = box.querySelector('.ide-frame'), n = f.cloneNode(false), code = ta.value; const on = e => { if (!n.isConnected) return removeEventListener('message', on); if (e.source !== n.contentWindow || e.data !== 'ready') return; removeEventListener('message', on); n.contentWindow.postMessage(code, '*'); }; addEventListener('message', on); n.src = 'run.html'; f.replaceWith(n); };
   const run = () => busy ? 0 : lang === 'py' ? pyRun() : lang === 'sql' ? sqlRun() : webRun();
 
   bRun.onclick = run;
