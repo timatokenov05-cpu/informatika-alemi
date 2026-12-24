@@ -1,4 +1,4 @@
-/* ИнфоAI сервері (Vercel Functions). GET — күйі, POST — сұраныс. Оқушының хабарламалары сақталмайды. */
+/* ИнфоAI сервері (Cloudflare Workers немесе Vercel Functions). GET — күйі, POST — сұраныс. Оқушының хабарламалары сақталмайды. */
 import { MODES, parseRequest, buildPrompt, parseQuiz } from './_lib/core.js';
 import { allow, spend } from './_lib/limits.js';
 import { complete, configured, AIError } from './_lib/provider.js';
