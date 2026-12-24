@@ -14,6 +14,12 @@ beforeEach(() => { _reset(); behave = () => openai('Сәлем!'); for (const k 
 const post = (body, o = {}, e = env()) => worker.fetch(new Request('https://x.workers.dev/api/chat', { method: 'POST', headers: { origin: SITE, 'cf-connecting-ip': '5.5.5.5', ...o }, body: JSON.stringify(body) }), e);
 const ask = (x = {}) => ({ mode: 'teacher', grade: 7, device: 'd', messages: [{ role: 'user', content: 'Цикл деген не?' }], ...x });
 
+const sse = (L, extra = '') => new Response(L.map(t => `data: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`).join('') + extra + 'data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":50}}\n\ndata: [DONE]\n\n').body;
+test('ағынды жауап бөлік-бөлік келеді, шығыны есептеледі', async () => {
+  behave = () => sse(['Сә', 'лем', '!']); const r = await post(ask({ stream: true })); assert.match(r.headers.get('content-type'), /ndjson/); const L = (await r.text()).trim().split('\n').map(x => JSON.parse(x)); assert.deepEqual(L, [{ d: 'Сә' }, { d: 'лем' }, { d: '!' }, { ok: true, cut: false }]);
+  const e = console.error; console.error = () => { }; behave = () => { throw new Error('3036: daily free allocation'); }; assert.deepEqual(JSON.parse((await (await post(ask({ stream: true }))).text()).trim()), { ok: false, code: 'budget' });
+  behave = () => sse([]); assert.equal(JSON.parse((await (await post(ask({ stream: true }))).text()).trim()).code, 'empty'); behave = () => new ReadableStream({ start() { } }); assert.equal(JSON.parse((await (await post(ask({ stream: true }), {}, env({ AI_TIMEOUT_MS: '60' }))).text()).trim()).code, 'timeout'); console.error = e;
+});
 test('кілтсіз жауап береді', async () => {
   assert.equal((await (await worker.fetch(new Request('https://x.workers.dev/api/chat'), env())).json()).ready, true);
   const r = await post(ask()), j = await r.json(); assert.equal(j.text, 'Сәлем!'); assert.equal(r.headers.get('access-control-allow-origin'), SITE);
@@ -32,8 +38,9 @@ test('сурет модельге беріледі, бүлінген сурет 
   assert.equal((await post(ask({ image: PIC + 'A'.repeat(1500000) }))).status, 413);
 });
 test('дауыс: WAV қабылданады, үнсіздік пен басқа дерек анықталады', async () => {
-  behave = (b, m) => { assert.match(m, /whisper/); assert.equal(b.language, 'kk'); return { text: ' Алгоритм деген не? ' }; };
+  behave = (b, m) => { if (!/whisper/.test(m)) return openai('Алгоритм деген не?'); assert.equal(b.language, 'kk'); return { text: ' Алгоритм дегене. ' }; };
   assert.equal((await (await post({ mode: 'voice', device: 'd', audio: 'UklGRgAAAA==' })).json()).text, 'Алгоритм деген не?');
+  behave = (b, m) => { if (!/whisper/.test(m)) return openai('Жауап: алгоритм дегеніміз — белгілі бір нәтижеге жету үшін орындалатын қадамдар тізбегі, оны түсіндірейін'); return { text: 'Алгоритм дегене' }; }; assert.equal((await (await post({ mode: 'voice', device: 'd', audio: 'UklGRgAAAA==' })).json()).text, 'Алгоритм дегене', 'модель сұраққа жауап беріп жіберсе, алынбайды');
   behave = () => ({ text: '' }); assert.equal((await (await post({ mode: 'voice', device: 'd', audio: 'UklGRgAAAA==' })).json()).code, 'silence');
   assert.equal((await post({ mode: 'voice', device: 'd', audio: 'AAAA' })).status, 400);
 });
@@ -51,7 +58,7 @@ test('бір құрылғының күндік шегі және нейрон б
   const f = env({ DAILY_NEURON_LIMIT: '60' }); await post(ask(), {}, f); await post(ask(), {}, f); assert.equal((await (await post(ask(), {}, f)).json()).code, 'budget');   // бір сұрақ ≈ 37 нейрон
 });
 test('өзін-өзі тексеру барлық үлгіні қабылдайды', async () => {
-  behave = (b, m) => /whisper/.test(m) ? { text: 'сөз' } : openai(/генератор/.test(b.messages[0].content) ? JSON.stringify({ title: 'T', questions: [1, 2, 3, 4, 5].map(i => ({ q: `${i}-сұрақ қандай?`, right: ['A'], wrong: ['B', 'C'] })) }) : /учебный план/.test(b.messages[0].content) ? '{"summary":"s","days":[{"items":[{"id":"L:7-16","why":"w"}]}]}' : 'жауап');
+  behave = (b, m) => b.stream ? sse(['Са', 'лем']) : /whisper/.test(m) ? { text: 'сөз' } : openai(/генератор/.test(b.messages[0].content) ? JSON.stringify({ title: 'T', questions: [1, 2, 3, 4, 5].map(i => ({ q: `${i}-сұрақ қандай?`, right: ['A'], wrong: ['B', 'C'] })) }) : /учебный план/.test(b.messages[0].content) ? '{"summary":"s","days":[{"items":[{"id":"L:7-16","why":"w"}]}]}' : 'жауап');
   for (const k of Object.keys(CASES)) { const j = await (await worker.fetch(new Request('https://x.workers.dev/api/selftest?case=' + k), env())).json(); assert.equal(j.ok, true, k + JSON.stringify(j)); }
   assert.equal((await worker.fetch(new Request('https://x.workers.dev/api/selftest?case=zz'), env())).status, 400);
 });

@@ -29,13 +29,41 @@ export async function transcribe({ audio, lang, sec }) {
   return { text: String(j && j.text || '').trim(), cost: Math.max(1, sec / 60 * VOICE_NEURONS) };
 }
 
-async function cloudflare({ system, messages, max }) {
-  const model = env('AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it', body = { messages: [{ role: 'system', content: system }, ...messages], [/llama|mistral|gemma-3/.test(model) ? 'max_tokens' : 'max_completion_tokens']: max };
+const cfModel = () => env('AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it';
+const price = (model, u, inLen, outLen) => { const a = u.prompt_tokens || Math.round(inLen / 3), b = u.completion_tokens || Math.round(outLen / 2), rate = NEURON[Object.keys(NEURON).find(k => model.includes(k))] || [32, 70]; return { tokens: a + b, cost: (a * rate[0] + b * rate[1]) / 1000 }; };
+const size = (system, messages) => system.length + messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : m.content.reduce((k, p) => k + (p.text ? p.text.length : 900), 0)), 0);
+const cfBody = (model, { system, messages, max, temp }) => {
+  const body = { messages: [{ role: 'system', content: system }, ...messages], [/llama|mistral|gemma-3/.test(model) ? 'max_tokens' : 'max_completion_tokens']: max, temperature: temp == null ? 0.4 : temp };
   if (/gemma-4|qwen3/.test(model)) body.chat_template_kwargs = { enable_thinking: false };
+  return body;
+};
+async function cloudflare(q) {
+  const model = cfModel(), body = cfBody(model, q);
   const j = await cfRun(model, body), c = (j && j.choices || [])[0], text = strip(c ? c.message && c.message.content : j && j.response), u = j && j.usage || {};
-  const inn = u.prompt_tokens || Math.round((system.length + JSON.stringify(messages).length) / 3), outt = u.completion_tokens || Math.round(text.length / 2), rate = NEURON[Object.keys(NEURON).find(k => model.includes(k))] || [32, 70], cost = (inn * rate[0] + outt * rate[1]) / 1000;
+  const { tokens, cost } = price(model, u, size(q.system, q.messages), text.length);
   if (!text) throw Object.assign(new AIError('empty'), { cost });
-  return { text, cost, tokens: inn + outt, cut: !!c && c.finish_reason === 'length' };
+  return { text, cost, tokens, cut: !!c && c.finish_reason === 'length' };
+}
+
+/* Жауапты бөліп-бөліп беру: оқушы толық жауапты күтпейді. onText әр бөлікті алады. Тек Cloudflare үшін */
+export const canStream = () => useCF();
+export async function stream(q, onText, state = {}) {
+  const model = cfModel(), body = { ...cfBody(model, q), stream: true, stream_options: { include_usage: true } }, inLen = size(q.system, q.messages); let text = '', u = {}, cut = false, buf = '';
+  state.cost = () => price(model, u, inLen, text.length).cost;
+  const s = await cfRun(model, body), rd = s.getReader(), dec = new TextDecoder(), t0 = Date.now(), lim = Number(env('AI_TIMEOUT_MS')) || 60000;
+  state.stop = () => rd.cancel().catch(() => { });
+  const line = ln => {
+    if (!ln.startsWith('data:')) return; const d = ln.slice(5).trim(); if (!d || d === '[DONE]') return; let j; try { j = JSON.parse(d); } catch (e) { return; }
+    const c = (j.choices || [])[0], t = c ? c.delta && c.delta.content : j.response; if (j.usage) u = j.usage; if (c && c.finish_reason === 'length') cut = true;
+    if (t) { text += t; onText(t); }
+  };
+  for (;;) {
+    let timer; const { done, value } = await Promise.race([rd.read(), new Promise((_, no) => { timer = setTimeout(() => no(new AIError('timeout')), Math.max(1, lim - (Date.now() - t0))); })]).catch(e => { state.stop(); throw cfError(e); }).finally(() => clearTimeout(timer));
+    buf += done ? '\n' : dec.decode(value, { stream: true }); let k; while ((k = buf.indexOf('\n')) >= 0) { line(buf.slice(0, k).trim()); buf = buf.slice(k + 1); }
+    if (done) break;
+  }
+  if (!text.trim()) throw Object.assign(new AIError('empty'), { cost: state.cost() });
+  return { cut, cost: state.cost() };
 }
 
 export async function complete({ system, messages, max }) {
