@@ -84,12 +84,14 @@ var Account = {
     if (back || !r.state || !Store.hasProgress()) return use(back);
     await new Promise(ok => { const S = Store.s; let pick = null; Modal.open('Осы браузердегі прогресс', `<p>Бұл браузерде аккаунтсыз жиналған прогресс бар: ${S.xp} XP, ${Object.keys(S.lessons).filter(Store.isDone).length} сабақ${S.profile.name ? `, аты: <b>${U.esc(S.profile.name)}</b>` : ''}. Ол сенікі болса, аккаунтыңа қос.</p><div class="row end"><button class="btn ghost" type="button" data-n>Менікі емес, қоспау</button><button class="btn" type="button" data-y>Аккаунтыма қосу</button></div>`, m => { m.querySelector('[data-n]').onclick = () => { pick = false; Modal.close(); }; m.querySelector('[data-y]').onclick = () => { pick = true; Modal.close(); }; const t = setInterval(() => { if (m.isConnected) return; clearInterval(t); use(pick !== false); ok(); }, 100); }); });
   },
+  // Логин орнына пошта жазылса, не істеу керегін нақты айтады
+  noMail(x) { x = String(x); if (!x.includes('@')) return ''; const l = this.login(x.split('@')[0]); return `Мұнда пошта жазылмайды. @ белгісінсіз қысқа логин жаз${l ? `, мысалы: ${l}` : ''}.`; },
   register(role) {
     let R = role === 'teacher' ? 'teacher' : 'student';
     this.form('Аккаунт ашу', `<div class="fld"><span>Кім боласың?</span><div class="seg" role="group">${[['student', 'Оқушы'], ['teacher', 'Мұғалім']].map(([k, t]) => `<button type="button" data-r="${k}">${t}</button>`).join('')}</div></div>
-      ${this.field('al', 'Логин (латынша)', 'text', 'username', 'maxlength="20" placeholder="Мысалы: aiym7" autofocus')}${this.field('ap', 'Құпиясөз (кемінде 8 таңба)', 'password', 'new-password', 'maxlength="100" data-pw')}${this.eye}
+      ${this.field('al', 'Логин (пошта емес, латынша)', 'text', 'username', 'maxlength="20" placeholder="Мысалы: aiym7" autofocus')}${this.field('ap', 'Құпиясөз (кемінде 8 таңба)', 'password', 'new-password', 'maxlength="100" data-pw')}${this.eye}
       <p class="sub">Логинге толық аты-жөніңді жазба. Осы браузердегі прогресс аккаунтқа көшеді. Серверде тек логин, лақап ат және оқу нәтижелерің сақталады, екі жыл кірмесең, өздігінен өшеді. <a href="#" data-go="signin">Аккаунтым бар</a></p>`, 'Аккаунт ашу', async v => {
-      const l = this.login(v('al')), p = v('ap'); if (!l) return this.ERR.bad_name; const w = this.weak(p, l); if (w) return w;
+      const l = this.login(v('al')), p = v('ap'); if (!l) return this.noMail(v('al')) || this.ERR.bad_name; const w = this.weak(p, l); if (w) return w;
       const st = this.pack(), r = await this.api({ op: 'register', login: l, auth: await this.derive(l, p), role: R, state: st }); if (!r.ok) return this.err(r.code);
       this.put({ login: l, token: r.token, role: r.role, rev: r.rev, dev: this.id(6), base: r.rev ? st : null, pend: null, up: Date.now() }); this.auto(); this.showCode(r.code, l, 'Аккаунт ашылды!');
     });
@@ -97,12 +99,12 @@ var Account = {
   },
   signin() {
     const old = this.a; this.form('Аккаунтқа кіру', `${this.field('al', 'Логин', 'text', 'username', `maxlength="20" value="${U.esc(old ? old.login : '')}" autofocus`)}${this.field('ap', 'Құпиясөз', 'password', 'current-password', 'maxlength="100" data-pw')}${this.eye}<p class="sub"><a href="#" data-go="recover">Құпиясөзді ұмыттым</a> · <a href="#" data-go="register">Жаңа аккаунт ашу</a></p>`, 'Кіру', async v => {
-      const l = this.login(v('al')), p = v('ap'); if (!l || !p) return this.ERR.bad_login; const r = await this.api({ op: 'login', login: l, auth: await this.derive(l, p) }); if (!r.ok) return this.err(r.code); Modal.close(); await this.enter(l, r, old); route(); Toast.ok(`Қош келдің, ${Store.s.profile.name || l}!`);
+      const l = this.login(v('al')), p = v('ap'); if (!l || !p) return this.noMail(v('al')) || this.ERR.bad_login; const r = await this.api({ op: 'login', login: l, auth: await this.derive(l, p) }); if (!r.ok) return this.err(r.code); Modal.close(); await this.enter(l, r, old); route(); Toast.ok(`Қош келдің, ${Store.s.profile.name || l}!`);
     });
   },
   recover() {
     const old = this.a; this.form('Құпиясөзді қалпына келтіру', `<p class="sub">Аккаунт ашқанда берілген қалпына келтіру кодын жаз. Код жоғалса, аккаунтың ашық тұрған басқа құрылғыдағы жеке кабинеттен жаңасын ал.</p>${this.field('al', 'Логин', 'text', 'username', `maxlength="20" value="${U.esc(old ? old.login : '')}" autofocus`)}${this.field('ac', 'Қалпына келтіру коды', 'text', 'off', 'maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"')}${this.field('ap', 'Жаңа құпиясөз (кемінде 8 таңба)', 'password', 'new-password', 'maxlength="100" data-pw')}${this.eye}`, 'Құпиясөзді ауыстыру', async v => {
-      const l = this.login(v('al')), p = v('ap'); if (!l) return this.ERR.bad_name; if (v('ac').replace(/[^A-Za-z0-9]/g, '').length !== 16) return 'Код 16 таңбадан тұрады.'; const w = this.weak(p, l); if (w) return w;
+      const l = this.login(v('al')), p = v('ap'); if (!l) return this.noMail(v('al')) || this.ERR.bad_name; if (v('ac').replace(/[^A-Za-z0-9]/g, '').length !== 16) return 'Код 16 таңбадан тұрады.'; const w = this.weak(p, l); if (w) return w;
       const r = await this.api({ op: 'recover', login: l, code: v('ac'), auth: await this.derive(l, p) }); if (!r.ok) return this.err(r.code); Modal.close(); await this.enter(l, r, old); this.showCode(r.code, l, 'Құпиясөз ауыстырылды');
     });
   },
