@@ -291,3 +291,4 @@ input.ok{border-color:var(--ok)!important;background:var(--okbg)!important}input
 .bmaps{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-self:start}.bmap{min-width:0;max-width:100%}.bpal button{font-size:14.5px}.blist{margin-top:12px;gap:5px}.blist .os{font-size:15px;padding:6px 12px}
 .cst+.cst{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}.cst .exo p{margin:2px 0 0}.cst .exo{border-color:var(--blue);margin:0 0 12px}.cst .exo b{color:var(--ink2)}
 .pyx b .ic{width:17px;height:17px;color:var(--ok);stroke-width:3;margin:0 5px -3px 0}#pyt .ctask{margin:0 0 14px}#pyt code{font-size:15px}.ide-res .sumlist{margin:0 0 10px}
+.ai-m{grid-template-columns:repeat(5,minmax(0,1fr))}.ai-m button{font-size:12px;padding:6px 1px;min-width:0}@media(max-width:430px){.ai-m button{font-size:11px;letter-spacing:-.01em}}

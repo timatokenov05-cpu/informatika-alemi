@@ -28,7 +28,7 @@ export async function POST(request) {
   const ip = clientIP(request);
   const device = String(body.device || '').replace(/[^\w-]/g, '').slice(0, 40) || 'ip-' + ip;
   const stop = await allow(ip, device); if (stop) return fail(stop, h);
-  if (body.stream === true && canStream() && ['teacher', 'coder', 'progress'].includes(r.mode)) return streamed(r, h);
+  if (body.stream === true && canStream() && ['teacher', 'solver', 'coder', 'progress'].includes(r.mode)) return streamed(r, h);
   let cost = 0;
   try {
     if (r.mode === 'voice') { 

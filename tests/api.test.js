@@ -5,7 +5,7 @@ import http from 'node:http';
 import { POST, GET, OPTIONS } from '../api/chat.js';
 import { GET as USAGE } from '../api/usage.js';
 import { _reset } from '../api/_lib/limits.js';
-import { parseQuiz } from '../api/_lib/core.js';
+import { parseQuiz, buildPrompt, parseRequest } from '../api/_lib/core.js';
 
 const SITE = 'https://timatokenov05-cpu.github.io', KEY = 'sk-test-SECRET-123';
 let srv, port, last, behave;
@@ -79,4 +79,11 @@ test('шығын есебі тек ADMIN_TOKEN арқылы ашылады', asy
   await call(ask()); const u = h => USAGE(new Request('https://x/api/usage', { headers: h }));
   assert.equal((await u({})).status, 403); process.env.ADMIN_TOKEN = 'admin1'; assert.equal((await u({ authorization: 'Bearer wrong1' })).status, 403);
   const j = await (await u({ authorization: 'Bearer admin1' })).json(); assert.equal(j.days[0].used, 50); assert.equal(j.days[0].requests.teacher, 1);
+});
+
+test('есеп шығарушы: алдымен бағыт береді, деңгей тек тексерілген сандармен беріледі', async () => {
+  const sys = (b) => buildPrompt(parseRequest(b)).system, base = { mode: 'solver', grade: 8, messages: [{ role: 'user', content: 'Есеп' }] };
+  assert.match(sys(base), /Есеп шығарушы/); assert.match(sys(base), /Ответ и все вычисления не показывай/); assert.doesNotMatch(sys(base), /Уровень ученика/);
+  const s = sys({ ...base, level: { pc: 45, n: 60, lesson: 30, weak: ['Екілік <код>\nбұйрық', 'x'.repeat(500)], strong: 'емес' } }); assert.match(s, /верных ответов 45% из 60/); assert.match(s, /По теме текущего урока: 30%/); assert.doesNotMatch(s, /<код>|x{81}/); assert.match(s, /начни с основ/);
+  assert.doesNotMatch(sys({ ...base, level: { pc: 45, n: 3 } }), /Уровень ученика/, 'дерек аз болса, қолданылмайды'); assert.match(sys({ ...base, level: { pc: 95, n: 60 } }), /основы не повторяй/);
 });
