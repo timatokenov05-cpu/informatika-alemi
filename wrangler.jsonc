@@ -2,6 +2,8 @@
   // Cloudflare-дегі жобаның аты осымен бірдей болуы керек
   "name": "informatika-alemi",
   "main": "worker/index.js",
+  // тек сынақ тармағында: сайттың өзін де осы мекенжайдан көрсету
+  "assets": { "directory": "./site" },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "ai": { "binding": "AI" },
