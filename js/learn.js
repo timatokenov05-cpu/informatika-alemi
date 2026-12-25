@@ -69,18 +69,22 @@ function bindVideo(root, l) {
   b.onclick = () => { b.outerHTML = `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?rel=0&autoplay=1" title="${U.esc(l.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`; };
 }
 
-/* Қорытынды блок: сабақ бойынша нақты сақталған нәтиже */
+const SECT = { video: 'Видео', theory: 'Теория', examples: 'Мысалдар', practice: 'Практика', test: 'Тест', result: 'Нәтиже' };
+/* Қорытынды блок: сабақ бойынша нақты сақталған нәтиже. Төрт бөліктің бәрі өтілгенде сабақ аяқталады */
 function summaryHTML(l, nx) {
-  const L = Store.s.lessons[l.id] || {}, G = L.g || {}, st = Math.max(0, ...Object.values(G)), done = !!L.d, P = window.PLUS[l.id] || {};
+  const L = Store.s.lessons[l.id] || {}, G = L.g || {}, st = Math.max(0, ...Object.values(G)), done = !!L.d, p = Store.parts(l.id), goal = (window.GOALS || {})[l.id], left = [['theory', 'теорияны оқып шық'], ['examples', 'мысалды қара'], ['practice', 'ойынды өт не практикалық жұмысты орында'], ['test', `тестте кемінде ${Store.PASS}% жина`]].filter(x => !p[x[0]]).map(x => x[1]);
   const row = (ok, t, v, to) => `<li class="${ok ? 'ok' : ''}"><span class="mk">${ok ? icon('check') : ''}</span><span>${t}</span><b>${v}</b>${ok ? '' : `<a href="#" data-to="${to}">Өту</a>`}</li>`;
   return `<div class="bh"><h2>Сабақ қорытындысы</h2><span class="badge ${done ? 'good' : ''}">${done ? 'Сабақ өтілді' : 'Сабақ әлі өтілмеген'}</span></div>
-    <ul class="sumlist">${row(L.r, 'Теория', L.r ? 'оқылды' : 'белгіленбеген', 'theory')}${GAMES[l.g] ? row(st, 'Ойын', st ? '★'.repeat(st) : 'ойналмаған', 'practice') : ''}${P.p && P.p.c ? row(L.p, 'Практикалық жұмыс', L.p ? 'орындалды' : 'белгіленбеген', 'practice') : ''}${row((L.b || 0) >= Store.PASS, 'Тест', L.n ? `ең жақсы нәтиже ${L.b}%` : 'тапсырылмаған', 'test')}</ul>
-    <p class="sub">${done ? 'Келесі сабаққа өтуге немесе нәтижені жақсарту үшін тестті қайта тапсыруға болады.' : `Сабақ есептелуі үшін тестте кемінде ${Store.PASS}% жина. Ол үшін +${Store.XP.lesson} XP беріледі.`}</p>
+    ${goal ? `<p class="note" lang="kk"><b>Есте сақта:</b> ${U.esc(goal[1])}</p>` : ''}
+    <ul class="sumlist">${row(p.theory, 'Теория', L.r ? 'оқылды' : 'белгіленбеген', 'theory')}${row(p.examples, 'Мысалдар', L.e ? 'қаралды' : 'қаралмаған', 'examples')}${row(p.practice, 'Ойын не практикалық жұмыс', p.practice ? [st ? '★'.repeat(st) : '', L.p ? 'жұмыс орындалды' : ''].filter(Boolean).join(', ') : 'орындалмаған', 'practice')}${row(p.test, 'Тест', L.n ? `ең жақсы нәтиже ${L.b}%` : 'тапсырылмаған', 'test')}</ul>
+    <p class="sub">${done ? 'Келесі сабаққа өтуге немесе нәтижені жақсарту үшін тестті қайта тапсыруға болады.' : `Сабақ аяқталуы үшін ${left.join(', ')}. Сонда +${Store.XP.lesson} XP беріледі.`}</p>
     ${nx ? `<a class="btn ${done ? '' : 'ghost'}" href="#lesson-${nx.id}">Келесі сабақ: <span lang="kk">${U.esc(nx.t)}</span></a>` : ''}`;
 }
 
 const PageErr = again => { app.innerHTML = `<div class="empty big"><h1>Материалдар жүктелмеді</h1><p>Интернет байланысын тексеріп, қайталап көр. Прогресің сақталған.</p><button class="btn" type="button">Қайта жүктеу</button></div>`; app.querySelector('.btn').onclick = again; };
 
+const LTEST = 7;   // бір сабақ тестіндегі сұрақ саны
+let jumpTo = '';     // «Жалғастыру» басылғанда ашылатын сабақ
 async function lessonPage(id, token) {
   const ix = ALL.findIndex(([, l]) => l.id === id); if (ix < 0) return notFound();
   const [g, l] = ALL[ix], w = WORLD[l.world];
@@ -89,10 +93,11 @@ async function lessonPage(id, token) {
   try { await Data.lesson(g.n); } catch (e) { return token.ok() && PageErr(() => route()); }
   if (!token.ok()) return;
   const P = window.PLUS[id], pv = (ALL[ix - 1] || [])[1], nx = (ALL[ix + 1] || [])[1], qs = lessonQuestions(id), E = examplesHTML(l, P);
+  const goal = (window.GOALS || {})[id], L0 = Store.s.lessons[id] || {}, stop = !L0.d && ['theory', 'examples', 'practice', 'test'].includes(L0.s) && L0.t ? L0.s : '', jump = jumpTo === id && stop; jumpTo = '';
   Store.visit(id);
   const menu = [['video', 'Видео'], ['theory', 'Теория'], E && ['examples', 'Мысалдар'], ['practice', 'Практика'], qs.length && ['test', 'Тест'], ['result', 'Нәтиже']].filter(Boolean);
   app.innerHTML = `<nav class="crumbs" aria-label="Жол"><a href="#grade-${g.n}">${g.n}-сынып</a><span>/</span><a href="#world-${w.id}">${w.name}</a><span>/</span><span lang="kk">${U.esc(l.section)}</span></nav>
-    <header class="lhead"><h1 lang="kk">${U.esc(l.t)}</h1><p class="lead" lang="kk">${U.esc(l.s)}</p></header>
+    <header class="lhead"><h1 lang="kk">${U.esc(l.t)}</h1><p class="lead" lang="kk">${U.esc(l.s)}</p></header>${goal ? `<p class="note" lang="kk"><b>Оқу мақсаты:</b> ${U.esc(goal[0])}</p>` : ''}${stop ? `<a class="advice" href="#" data-to="${stop}"><span>Өткен жолы <b>«${SECT[stop]}»</b> бөлімінде тоқтадың.</span><em>Сол жерден жалғастыру</em></a>` : ''}
     <nav class="lmenu" aria-label="Сабақ бөлімдері">${menu.map(([k, t]) => `<a href="#" data-to="${k}">${t}</a>`).join('')}</nav>
     <section class="block" id="video">${videoHTML(l)}</section>
     ${theoryHTML(l, P, g)}${E}${practiceHTML(l, P, g)}
@@ -114,9 +119,17 @@ async function lessonPage(id, token) {
     if (was) { all.forEach(c => { c.checked = true; }); say(); }
     box.addEventListener('change', () => { if (all.every(c => c.checked)) { const x = Store.practical(id); say(); refresh(); if (x) Toast.ok(`Практикалық жұмыс орындалды. +${x} XP`); } else done.hidden = true; });
   }
-  if (qs.length) Quiz.mount($('#lquiz'), r => U.shuffle(lessonQuestions(id), r), {
-    instant: true, kind: 'lesson', ref: id, title: l.t, pass: Store.PASS, passMsg: 'Сабақ есептелді!', perQ: () => Quiz.useTimer ? 30 : 0, onEnd: refresh,
-    intro: `<div class="qintro"><p>${qs.length} сұрақ. Әр жауаптан кейін түсіндірме шығады. Тапсыру үшін ${Store.PASS}% керек.</p><label class="chk"><input type="checkbox" id="timer"><span>Таймермен: әр сұраққа 30 секунд</span></label><button class="btn" type="button" id="qstart">Тестті бастау</button></div>`
+  // Мысал экранда үш секунд тұрса, қаралды деп есептеледі; соңғы ашық бөлім есте қалады
+  if (window.IntersectionObserver) {
+    const ex = $('#examples .exm:last-child'), T = {}; let sec = '';
+    if (ex && !(Store.s.lessons[id] || {}).e) { const o = new IntersectionObserver(E => { const on = E.some(e => e.isIntersecting); clearTimeout(T.ex); if (on) T.ex = setTimeout(() => { if (!ex.isConnected || document.hidden) return; o.disconnect(); Store.examples(id); refresh(); }, 3000); }, { threshold: 0.4 }); o.observe(ex); }
+    const io = new IntersectionObserver(E => { for (const e of E) if (e.isIntersecting) sec = e.target.id; clearTimeout(T.s); T.s = setTimeout(() => { if (sec && sec !== 'result' && token.ok()) Store.at(id, sec); }, 1500); }, { rootMargin: '-25% 0px -70% 0px' });
+    app.querySelectorAll('section.block[id]').forEach(x => { if (SECT[x.id]) io.observe(x); });
+  } else Store.examples(id);
+  if (jump) requestAnimationFrame(() => { const t = document.getElementById(jump); if (t) t.scrollIntoView({ block: 'start' }); });
+  if (qs.length) Quiz.mount($('#lquiz'), r => pickQuestions([id], LTEST, r), {
+    keep: 'l' + id, instant: true, kind: 'lesson', ref: id, title: l.t, pass: Store.PASS, passMsg: 'Сабақ есептелді!', perQ: () => Quiz.useTimer ? 30 : 0, onEnd: refresh,
+    intro: `<div class="qintro"><p>${qs.length > LTEST ? `Қорда ${qs.length} сұрақ бар, бір тестке ${LTEST} сұрақ алынады, алдымен көрмегендерің` : `${qs.length} сұрақ`}. Әр жауаптан кейін түсіндірме шығады. Тапсыру үшін ${Store.PASS}% керек.</p><label class="chk"><input type="checkbox" id="timer"><span>Таймермен: әр сұраққа 30 секунд</span></label><button class="btn" type="button" id="qstart">Тестті бастау</button></div>`
   });
   const tm = $('#timer'); Quiz.useTimer = false; if (tm) tm.onchange = () => { Quiz.useTimer = tm.checked; };
 }
@@ -131,7 +144,7 @@ async function finalPage(n, token) {
   if (!token.ok()) return;
   const N = finalSize(g);
   Quiz.mount(app.querySelector('#fquiz'), r => pickQuestions(g.lessons.map(l => l.id), N, r), {
-    instant: false, kind: 'final', ref: String(n), title: `Қорытынды тест, ${n}-сынып`,
+    keep: 'f' + n, instant: false, kind: 'final', ref: String(n), title: `Қорытынды тест, ${n}-сынып`,
     intro: `<div class="qintro"><ul><li>Жылдың барлық бөлімінен ${N} сұрақ, әр жолы жаңадан таңдалады.</li><li>Жауаптар соңында тексеріледі, уақыт шектелмеген.</li><li>Тесттен кейін қателеріңді және қайталайтын сабақтарды көресің.</li></ul><button class="btn" type="button" id="qstart">Тестті бастау</button></div>`,
     after: `<a class="btn ghost" href="#grade-${n}">Сынып сабақтарына</a>`
   });

@@ -32,9 +32,9 @@ var Study = {
     const r = Quiz.rng(), used = new Set(), total = T.length * this.PER, box = app.querySelector('.quiz'); let k = 0;
     const next = () => {
       if (k >= total) { const w = {}; T.forEach(t => { w[t.w.id] = { g: this.grade(t), c: t.h.filter(x => x[1]).length, n: t.h.length, max: t.L[t.L.length - 1].g }; }); Store.put('place', { ts: Date.now(), g: G, w }); this.placeResult(Store.s.place); scrollTo(0, 0); return; }
-      const t = T[k % T.length], l = t.L[t.i], pool = U.shuffle(l.lessons.flatMap(lessonQuestions).filter(q => q.right.length === 1 && !used.has(q.q)), r), q = pool[0]; if (!q) { k++; return next(); }
+      const t = T[k % T.length], l = t.L[t.i], pool = U.shuffle(l.lessons.flatMap(lessonQuestions).filter(q => q.right.length === 1 && !q.t && !used.has(q.q)), r), q = pool[0]; if (!q) { k++; return next(); }
       used.add(q.q); const it = Quiz.prep([q], r)[0];
-      box.innerHTML = `<div class="qz-top"><span>${k + 1}-сұрақ / ${total}</span>${bar(Math.round(k / total * 100))}</div><div class="qq" lang="kk">${U.esc(it.q)}</div>${Quiz.optsHTML(it, [])}<button class="btn ghost qskip" type="button">Білмеймін</button>`;
+      box.innerHTML = `<div class="qz-top"><span>${k + 1}-сұрақ / ${total}</span>${bar(Math.round(k / total * 100))}</div><div class="qq" lang="kk">${U.esc(it.q)}</div>${Quiz.body(it, [])}<button class="btn ghost qskip" type="button">Білмеймін</button>`;
       const take = ok => { t.h.push([l.g, ok]); t.i = Math.max(0, Math.min(t.L.length - 1, t.i + (ok ? 1 : -1))); k++; next(); box.scrollIntoView({ block: 'nearest' }); };
       box.querySelectorAll('.qopt').forEach(b => b.onclick = () => { box.querySelectorAll('button').forEach(x => { x.disabled = true; }); b.classList.add('picked'); setTimeout(() => box.isConnected && take(same([it.opts[+b.dataset.k]], it.right)), 180); }); box.querySelector('.qskip').onclick = () => take(false);
     };

@@ -27,6 +27,7 @@ function home() {
     ${weak ? `<a class="advice" href="#lesson-${weak.l.id}"><span><b>${U.esc(weak.l.t)}</b> тақырыбын қайталаған жөн: жауаптардың ${weak.pc}%-ы дұрыс</span><em>Сабақты ашу</em></a>` : ''}
     <section class="block flat"><div class="bh"><h2>Сыныптар</h2>${known ? `<span class="sub0">Сыныбыңда өтілген сабақ: ${pr.d} / ${pr.n}</span>` : ''}</div><div class="grades">${GRADES.map(g => { const p = Store.progress(g.lessons.map(l => l.id)); return `<a class="gcell ${g.n === P.grade ? 'mine' : ''}" href="#grade-${g.n}" style="--c:${g.color};--cl:${g.light}"><b>${g.n}</b><span>${qty(g.lessons.length, 'сабақ')}</span>${bar(p.pc)}</a>`; }).join('')}</div></section>
     <section class="links3"><a href="#mistakes">${icon('redo')}<b>Қателермен жұмыс</b><span>${errs + due ? [errs ? `түзету керек: ${errs}` : '', due ? `қайталау: ${due}` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) : 'Әзірге қате жоқ'}</span></a><a href="#python">${icon('code')}<b>Python редакторы</b><span>Код жазып, осы жерде бірден іске қос</span></a><a href="#place">${icon('target')}<b>Деңгейіңді анықта</b><span>${S.place ? `Соңғы рет: ${fmtDate(S.place.ts)}` : '10 минуттық тест қай тақырып олқы екенін көрсетеді'}</span></a></section></div>`;
+  const ct = app.querySelector('.cont'); if (ct && nx) ct.onclick = () => { if (nx.cont) jumpTo = nx.l.id; };
   app.querySelectorAll('.gpick button').forEach(b => b.onclick = () => { Store.profile({ grade: +b.dataset.g }); editProfile(true); });
 }
 
@@ -79,7 +80,7 @@ async function worldTest(kind, id, token) { // level-<әлем>-<сынып> н�
   app.innerHTML = `${crumbs(['Әлемдер', '#worlds'], [w.name, '#world-' + wid])}<header class="lhead"><h1>${title}</h1></header><section class="block"><div class="quiz"><div class="loading" role="status">Сұрақтар жүктелуде…</div></div></section>`;
   try { await Data.forLessons(ids); } catch (e) { return token.ok() && PageErr(() => route()); } if (!token.ok()) return;
   const n = Math.min(N, ids.reduce((a, x) => a + lessonQuestions(x).length, 0));
-  Quiz.mount(app.querySelector('.quiz'), r => pickQuestions(ids, N, r), { instant: false, kind: L ? 'level' : 'world', ref: L ? L.id : wid, title, time: L ? 0 : 720, pass: 70, passMsg: L ? (w.levels[i + 1] ? 'Деңгей өтілді, келесісі ашылды!' : 'Соңғы деңгей өтілді!') : 'Әлем өтілді!',
+  Quiz.mount(app.querySelector('.quiz'), r => pickQuestions(ids, N, r), { keep: L ? 'v' + L.id : '', instant: false, kind: L ? 'level' : 'world', ref: L ? L.id : wid, title, time: L ? 0 : 720, pass: 70, passMsg: L ? (w.levels[i + 1] ? 'Деңгей өтілді, келесісі ашылды!' : 'Соңғы деңгей өтілді!') : 'Әлем өтілді!',
     intro: `<div class="qintro"><p>${L ? `${L.g}-сынып сабақтарынан ${n} сұрақ, уақыт шектелмеген` : `12 минутта ${n} сұрақ`}. Дұрыс жауаптар соңында көрсетіледі. Тапсыру үшін 70% керек.</p><button class="btn" type="button" id="qstart">Бастау</button></div>`,
     after: `<a class="btn ghost" href="#world-${wid}">Әлемге оралу</a>` });
 }
@@ -97,7 +98,7 @@ async function quick(kind, token) {
   const g = GRADES.find(x => x.n === (myGrade() || 7)), title = kind === 'blitz' ? 'Блиц' : 'Марафон'; setTheme(null); document.title = title;
   app.innerHTML = `${crumbs(['Практика', '#practice'], [title])}<header class="lhead"><h1>${title}</h1><p class="lead">${g.n}-сынып сұрақтары</p></header><section class="block"><div class="quiz"><div class="loading" role="status">Сұрақтар жүктелуде…</div></div></section>`;
   try { await Data.need([g.n]); } catch (e) { return token.ok() && PageErr(() => route()); } if (!token.ok()) return;
-  const pool = r => U.shuffle(g.lessons.flatMap(l => lessonQuestions(l.id)).filter(q => kind !== 'blitz' || q.right.length === 1), r);
+  const pool = r => U.shuffle(g.lessons.flatMap(l => lessonQuestions(l.id)).filter(q => kind !== 'blitz' || (q.right.length === 1 && !q.t && !q.fig)), r).sort((a, b) => Math.min(1, seenN(a)) - Math.min(1, seenN(b)));
   Quiz.mount(app.querySelector('.quiz'), pool, Object.assign({ instant: true, kind, title: `${title}, ${g.n}-сынып`, intro: `<div class="qintro"><p>${kind === 'blitz' ? '60 секунд. Жауап берген бойда келесі сұрақ шығады.' : 'Үш рет қателескенше жауап бере бер. Әр жауаптан кейін түсіндірме бар.'}</p><button class="btn" type="button" id="qstart">Бастадық</button></div>`, after: '<a class="btn ghost" href="#practice">Практикаға</a>' }, kind === 'blitz' ? { fast: true, time: 60 } : { lives: 3 }));
 }
 
@@ -105,17 +106,19 @@ async function quick(kind, token) {
 function examPage(token) {
   setTheme(null); document.title = 'Емтихан'; const live = Exam.load();
   const head = '<header class="lhead"><h1>Емтихан</h1></header>';
-  const finish = R => { const by = {}; R.all.forEach(a => { const k = a.it.from && LESSON[a.it.from] ? LESSON[a.it.from].world : 'x', b = by[k] || (by[k] = [0, 0]); b[1]++; if (a.ok) b[0]++; }); R.extra = `<h3 class="mh">Тақырыптар бойынша нәтиже</h3>${Charts.bars(Object.entries(by).filter(([k]) => WORLD[k]).map(([k, [c, n]]) => ({ name: WORLD[k].name, pc: Math.round(c / n * 100), note: `${c} / ${n}` })))}<p class="sub">Бір сұраққа орта есеппен ${Math.round(R.sec / R.all.length)} секунд кетті.</p>`; Quiz.result(app.querySelector('.quiz'), R, { retry: list => Quiz.mount(app.querySelector('.quiz'), () => list.map(a => Object.assign({}, a.it, { opts: null })), { instant: true, kind: 'mistakes', title: 'Емтихан қателерін қайталау', after: '<a class="btn ghost" href="#exam" data-again>Жаңа емтихан</a>' }), after: '<button class="btn ghost" type="button" data-new>Жаңа емтихан</button>' }); const b = app.querySelector('[data-new]'); if (b) b.onclick = () => examPage(token); scrollTo(0, 0); };
-  if (live) { app.innerHTML = `${head}<section class="block"><div class="quiz"></div></section>`; Exam.run(app.querySelector('.quiz'), live, finish); return; }
+  const finish = R => { const by = Quiz.byWorld(R.all), prev = Store.s.tests.filter(t => t.kind === 'exam' && t.ts < R.ts).pop(); R.extra = `<h3 class="mh">Тақырыптар бойынша нәтиже</h3>${Charts.bars(Object.entries(by).filter(([k]) => WORLD[k]).map(([k, [c, n]]) => ({ name: WORLD[k].name, pc: Math.round(c / n * 100), note: `${c} / ${n}` })))}<p class="sub">Бір сұраққа орта есеппен ${Math.round(R.sec / R.all.length)} секунд кетті.${prev ? ` Алдыңғы емтиханда нәтиже ${prev.pc}% болған${prev.pc === R.pc ? '' : `, айырмасы ${R.pc > prev.pc ? '+' : '−'}${Math.abs(R.pc - prev.pc)}%`}.` : ''}</p>`; Quiz.result(app.querySelector('.quiz'), R, { retry: list => Quiz.mount(app.querySelector('.quiz'), () => list.map(a => Object.assign({}, a.it, { opts: null })), { instant: true, kind: 'mistakes', title: 'Емтихан қателерін қайталау', after: '<a class="btn ghost" href="#exam" data-again>Жаңа емтихан</a>' }), after: '<button class="btn ghost" type="button" data-new>Жаңа емтихан</button>' }); const b = app.querySelector('[data-new]'); if (b) b.onclick = () => examPage(token); scrollTo(0, 0); };
+  if (live) { app.innerHTML = `${head}<section class="block"><div class="quiz"><div class="loading" role="status">Емтихан жүктелуде…</div></div></section>`; Promise.all(['data/qx', 'js/qx'].map(f => Data.load(f))).then(() => { if (token.ok()) Exam.run(app.querySelector('.quiz'), live, finish); }).catch(() => token.ok() && PageErr(() => route())); return; }
   const my = myGrade() || 7, C = { g: [my], w: WORLDS.map(w => w.id), n: 20, m: 20 };
   app.innerHTML = `<header class="lhead"><h1>Емтихан</h1><p class="lead">Уақытпен кездейсоқ сұрақтар. Дұрыс жауаптар мен статистика тек соңында көрсетіледі.</p></header>
     <section class="block"><div class="quiz exform"><fieldset><legend>Сыныптар</legend><div class="chips" data-k="g">${GRADES.map(g => `<button type="button" data-v="${g.n}">${g.n}</button>`).join('')}</div></fieldset>
       <fieldset><legend>Тақырыптар</legend><div class="chips" data-k="w">${WORLDS.map(w => `<button type="button" data-v="${w.id}">${w.short}</button>`).join('')}</div></fieldset>
       <fieldset><legend>Сұрақ саны</legend><div class="chips one" data-k="n">${[10, 20, 30, 40].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div></fieldset>
       <fieldset><legend>Уақыты</legend><div class="chips one" data-k="m">${[10, 20, 30, 45].map(v => `<button type="button" data-v="${v}">${v} минут</button>`).join('')}</div></fieldset>
-      <p class="sub" id="exinfo"></p><button class="btn" type="button" id="exgo">Емтиханды бастау</button></div></section>`;
+      <p class="sub" id="exinfo"></p><button class="btn" type="button" id="exgo">Емтиханды бастау</button></div></section>${examHistory()}`; bindHistory();
   const ids = () => ALL.filter(([g, l]) => C.g.includes(g.n) && C.w.includes(l.world)).map(x => x[1].id), info = app.querySelector('#exinfo'), go = app.querySelector('#exgo');
-  const draw = () => { app.querySelectorAll('.chips').forEach(c => c.querySelectorAll('button').forEach(b => { const v = c.dataset.k === 'w' ? b.dataset.v : +b.dataset.v, on = [].concat(C[c.dataset.k]).includes(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); })); const L = ids().length; info.textContent = L ? `Сұрақтар ${L} сабақтан алынады. Бетті жауып қойсаң, емтиханды жалғастыруға болады, бірақ уақыт тоқтамайды.` : 'Бұл сынып пен тақырыпта сабақ жоқ. Тағы сынып немесе тақырып қос.'; go.disabled = !L; };
+  const draw = () => { app.querySelectorAll('.chips').forEach(c => c.querySelectorAll('button').forEach(b => { const v = c.dataset.k === 'w' ? b.dataset.v : +b.dataset.v, on = [].concat(C[c.dataset.k]).includes(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); })); const L = ids().length; go.disabled = !L; info.textContent = L ? `Сұрақтар ${L} сабақтан алынады.` : 'Бұл сынып пен тақырыпта сабақ жоқ. Тағы сынып немесе тақырып қос.'; if (L) stock(); };
+  // Қорда жаңа сұрақ жеткілікті ме: нақты саны жүктелген сұрақтардан есептеледі
+  let ask = 0; const stock = () => { const id = ++ask, had = info.textContent; Data.need(C.g).then(() => { if (id !== ask || !info.isConnected) return; const b = bankInfo(ids()), n = Math.min(C.n, b.n); info.innerHTML = `${had} Қорда ${b.n} сұрақ бар, оның ${b.fresh}-і саған әлі шықпаған. ${b.n < C.n ? `<b>Сұрақ жетпейді:</b> емтихан ${b.n} сұрақтан тұрады. Тағы сынып немесе тақырып қос.` : b.fresh < n ? `<b>Жаңа сұрақ аз қалды:</b> ${n - b.fresh} сұрақ бұрын шыққандардан алынады.` : 'Сұрақтар қайталанбайды.'} Керек болса, емтиханды кідіртуге болады.`; }).catch(() => { }); };
   app.querySelectorAll('.chips button').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.k, v = k === 'w' ? b.dataset.v : +b.dataset.v; if (b.parentElement.classList.contains('one')) C[k] = v; else { C[k] = C[k].includes(v) ? C[k].filter(x => x !== v) : [...C[k], v]; if (!C[k].length) C[k] = [v]; } draw(); });
   draw();
   go.onclick = async () => {
@@ -126,18 +129,36 @@ function examPage(token) {
   };
 }
 
+// Емтихандар тарихы және бірнешеуін салыстыру
+const exams = () => Store.s.tests.filter(t => t.kind === 'exam').slice().reverse();
+function examHistory() {
+  const L = exams(); if (!L.length) return '';
+  return `<section class="block" id="exh"><div class="bh"><h2>Өткен емтихандар</h2><span class="sub0">${L.length > 1 ? 'салыстыру үшін екі–төрт емтиханды белгіле' : ''}</span></div><div class="kl">${L.slice(0, 40).map((t, i) => `<label><input type="checkbox" data-e="${i}" ${L.length > 1 && i < 2 ? 'checked' : ''} ${L.length < 2 ? 'disabled' : ''}><span>${fmtDate(t.ts)}: <b>${t.pc}%</b>, дұрысы ${t.c} / ${t.n}, уақыты ${fmtTime(t.sec)}<br><small class="sub0">${U.esc(t.title)}</small></span></label>`).join('')}</div>${L.length > 1 ? '<div id="excmp"></div>' : ''}</section>`;
+}
+function bindHistory() {
+  const box = document.getElementById('exh'), out = document.getElementById('excmp'); if (!box || !out) return; const L = exams(), I = [...box.querySelectorAll('[data-e]')];
+  const draw = () => {
+    const X = I.filter(i => i.checked).map(i => L[+i.dataset.e]).reverse(); I.forEach(i => { i.disabled = !i.checked && X.length >= 4; }); if (X.length < 2) { out.innerHTML = '<p class="sub" style="margin-top:12px">Салыстыру үшін кемінде екі емтихан белгіле.</p>'; return; }
+    const W = WORLDS.filter(w => X.some(t => t.w && t.w[w.id])), a = X[0], z = X[X.length - 1], pc = p => p ? Math.round(p[0] / p[1] * 100) : null, df = W.map(w => [w, pc((a.w || {})[w.id]), pc((z.w || {})[w.id])]).filter(x => x[1] != null && x[2] != null).map(x => [x[0], x[2] - x[1]]).sort((p, q) => q[1] - p[1]), up = df[0], dn = df[df.length - 1];
+    const row = (t, f) => `<tr><th scope="row">${t}</th>${X.map(x => `<td>${f(x)}</td>`).join('')}</tr>`;
+    out.innerHTML = `<h3 class="mh">Салыстыру</h3><p class="sub">${z.pc === a.pc ? 'Нәтиже өзгерген жоқ' : `Нәтиже ${z.pc > a.pc ? 'өсті' : 'төмендеді'}: ${a.pc}% → ${z.pc}%`}. ${up && up[1] > 0 ? `Ең көп өскені: ${up[0].short} (+${up[1]}%). ` : ''}${dn && dn[1] < 0 ? `Көңіл бөлетіні: ${dn[0].short} (−${-dn[1]}%).` : ''}</p>
+      <div class="scroll"><table class="ttab" style="min-width:0"><thead><tr><th></th>${X.map((t, i) => `<th>${fmtDate(t.ts)}${X.some((y, j) => j !== i && fmtDate(y.ts) === fmtDate(t.ts)) ? `<br>${new Date(t.ts).toTimeString().slice(0, 5)}` : ''}</th>`).join('')}</tr></thead><tbody>${row('Нәтиже', t => `<b>${t.pc}%</b>`)}${row('Дұрысы', t => `${t.c} / ${t.n}`)}${row('Уақыты', t => fmtTime(t.sec))}${row('Бір сұраққа', t => `${Math.round(t.sec / Math.max(1, t.n))} с`)}${W.map(w => row(w.short, t => { const p = (t.w || {})[w.id]; return p ? `${pc(p)}% <small>${p[0]} / ${p[1]}</small>` : '–'; })).join('')}</tbody></table></div>`;
+  }; I.forEach(i => { i.onchange = draw; }); draw();
+}
+
 /* ---------- Қателермен жұмыс: түзету → 1, 3, 7 күннен кейін қайталау → бекіту ---------- */
 let errPick = '';
-function mistakesPage() {
-  setTheme(null); document.title = 'Қателермен жұмыс';
+async function mistakesPage(token) {
+  setTheme(null); if (!window.QT && Object.values(Store.s.errs).some(e => e.x)) { app.innerHTML = '<div class="loading" role="status">Жүктелуде…</div>'; try { await Promise.all(['data/qx', 'js/qx'].map(f => Data.load(f))); } catch (e) { return token.ok() && PageErr(() => route()); } if (!token.ok()) return; }
+  document.title = 'Қателермен жұмыс';
   const E = Store.openErrs(), Q = E.filter(e => !e.p), P = E.filter(e => e.p), due = Store.dueErrs(), dueQ = due.filter(e => !e.p), dueP = due.filter(e => e.p), wait = Store.waitErrs(), firm = Store.s.cnt.firm || 0, fixed = Store.s.cnt.fixed, by = {};
   const head = `<header class="lhead"><h1>Қателермен жұмыс</h1></header>`;
   if (!E.length && !due.length) {
     app.innerHTML = `${head}<div class="empty big">${robotSVG('happy')}<h2>${fixed ? 'Бүгінге қайталайтын қате жоқ' : 'Әзірге қате жоқ'}</h2><p>${fixed ? `Түзетілгені: ${fixed}. ${wait ? `Тағы ${wait} сұрақ бекіту үшін бірнеше күннен кейін өзі шығады.` : ''}` : 'Тестте немесе практикада қате жауап берсең, сұрақ түсіндірмесімен бірге осында шығады.'}</p><a class="btn" href="#practice">Практикаға өту</a></div>`; return;
   }
   Q.forEach(e => { const k = e.from || ''; (by[k] = by[k] || []).push(e); }); const groups = Object.entries(by).sort((a, b) => b[1].length - a[1].length), nm = k => LESSON[k] ? LESSON[k].t : 'ИнфоAI тесттері'; if (errPick && !by[errPick === '~' ? '' : errPick]) errPick = '';
-  const src = e => e.p ? (TRAINS[e.p] || {}).name || '' : '', toQ = L => L.map(e => ({ q: e.q, right: e.right, wrong: e.wrong, why: e.why, from: e.from, topic: e.topic }));
-  const item = e => `<details class="err"><summary>${e.p ? `<em>${src(e)}</em>` : ''}<span lang="kk">${U.esc(e.q)}</span>${e.times > 1 ? `<b title="Осынша рет қателестің">${qty(e.times, 'рет')}</b>` : ''}</summary><div>${e.chosen && e.chosen.length ? `<p>Сенің жауабың: <s lang="kk">${U.esc(e.chosen.join('; '))}</s></p>` : ''}<p>Дұрысы: <span class="okt" lang="kk">${U.esc(e.right.join('; '))}</span></p>${e.why ? `<p lang="kk">${U.esc(e.why)}</p>` : ''}<div class="row">${e.p ? `<button class="btn small" type="button" data-redo="${U.esc(e.id)}">Қайта шешу</button>` : ''}${LESSON[e.from] ? `<a class="btn small ghost" href="#lesson-${e.from}">Сабақты ашу</a>` : ''}<button class="btn small ghost" type="button" data-ask="${U.esc(e.id)}">ИнфоAI-дан сұрау</button></div></div></details>`;
+  const src = e => e.p ? (TRAINS[e.p] || {}).name || '' : '', toQ = L => L.map(e => e.x ? QT.get(e.x) : { q: e.q, right: e.right, wrong: e.wrong, why: e.why, from: e.from, topic: e.topic }).filter(Boolean), txt = L => L.map(U.esc).join(L.length > 2 ? '<br>' : '; ');
+  const item = e => `<details class="err"><summary>${e.p ? `<em>${src(e)}</em>` : ''}<span lang="kk">${U.esc(e.q)}</span>${e.times > 1 ? `<b title="Осынша рет қателестің">${qty(e.times, 'рет')}</b>` : ''}</summary><div>${e.x && window.QT ? QT.view(QT.get(e.x)) : ''}${e.chosen && e.chosen.length ? `<p>Сенің жауабың: <s lang="kk">${txt(e.chosen)}</s></p>` : ''}<p>Дұрысы: <span class="okt" lang="kk">${txt(e.right)}</span></p>${e.why ? `<p lang="kk">${U.esc(e.why)}</p>` : ''}<div class="row">${e.p ? `<button class="btn small" type="button" data-redo="${U.esc(e.id)}">Қайта шешу</button>` : ''}${!e.p && (!e.x || (window.QT && QT.get(e.x))) ? `<button class="btn small" type="button" data-one="${U.esc(e.id)}">Қайта орындау</button>` : ''}${LESSON[e.from] ? `<a class="btn small ghost" href="#drill-${e.from}">Ұқсас жаттығулар</a><a class="btn small ghost" href="#lesson-${e.from}">Сабақты ашу</a>` : ''}<button class="btn small ghost" type="button" data-ask="${U.esc(e.id)}">ИнфоAI-дан сұрау</button></div></div></details>`;
   const n = L => Math.min(15, L.length);
   app.innerHTML = `${head}
     <dl class="kpi k3"><div><dt>Түзету керек</dt><dd>${E.length}</dd></div><div><dt>Бүгін қайталау</dt><dd>${due.length}</dd></div><div><dt>Бекіді</dt><dd>${firm}<small>${wait ? `кезекте: ${wait}` : ''}</small></dd></div></dl>
@@ -154,8 +175,19 @@ function mistakesPage() {
   if (go) go.onclick = () => run(pool(), 'Қателермен жұмыс'); if (dg) dg.onclick = () => run(dueQ, 'Қателерді бекіту');
   app.querySelectorAll('#etop button').forEach(b => b.onclick = () => { errPick = b.dataset.t; app.querySelectorAll('#etop button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); label(); });
   const find = id => [...E, ...due].find(x => x.id === id);
+  app.querySelectorAll('[data-one]').forEach(b => b.onclick = () => { run([find(b.dataset.one)], 'Қатені түзету'); app.querySelector('#mq').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   app.querySelectorAll('[data-redo]').forEach(b => b.onclick = () => { const e = find(b.dataset.redo); redoTask = e.redo; location.hash = `practice-${e.redo.type}${e.redo.w ? '-' + e.redo.w : ''}`; });
   app.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { const e = find(b.dataset.ask); withAI(a => a.ask('teacher', `Неге қателескенімді түсіндірші, сосын осыған ұқсас бір сұрақ қой.\nСұрақ: ${e.q}\n${e.chosen && e.chosen.length ? `Менің жауабым: ${e.chosen.join('; ')}\n` : ''}Дұрыс жауап: ${e.right.join('; ')}`)); });
+}
+
+/* ---------- Бір тақырыпқа қосымша жаттығу: көрмеген сұрақтар алдымен, соңында сәйкес тренажёрлар ---------- */
+async function drillPage(id, token) {
+  const l = LESSON[id]; if (!l) return notFound(); const w = WORLD[l.world]; setTheme(null); document.title = 'Жаттығу: ' + l.t;
+  app.innerHTML = `${crumbs(['Қателермен жұмыс', '#mistakes'], ['Жаттығу'])}<header class="lhead"><h1 lang="kk">${U.esc(l.t)}</h1><p class="lead">Осы тақырыпқа қосымша жаттығулар</p></header><section class="block"><div class="quiz"><div class="loading" role="status">Сұрақтар жүктелуде…</div></div></section>
+    <section class="block flat"><div class="bh"><h2>Тренажёрлар</h2></div><div class="tgrid">${w.tasks.map(t => trainCard(t, w.id)).join('')}</div></section>`;
+  try { await Data.need([l.grade]); } catch (e) { return token.ok() && PageErr(() => route()); } if (!token.ok()) return;
+  const b = bankInfo([id]), near = w.lessons.filter(x => x !== id && LESSON[x].grade === l.grade).slice(0, 4), n = Math.min(8, b.n);
+  Quiz.mount(app.querySelector('.quiz'), r => { const L = pickQuestions([id], 8, r); return L.length < 8 ? L.concat(pickQuestions(near, 8 - L.length, r)) : L; }, { instant: true, kind: 'mistakes', ref: id, title: `Жаттығу: ${l.t}`, intro: `<div class="qintro"><p>Бұл тақырыптың қорында ${b.n} сұрақ бар, оның ${b.fresh}-і саған әлі шықпаған. Жаттығуға ${near.length || n >= 8 ? 8 : n} сұрақ алынады${n < 8 && near.length ? ', жетпегені көрші сабақтардан толықтырылады' : ''}.</p><button class="btn" type="button" id="qstart">Бастау</button></div>`, after: `<a class="btn ghost" href="#lesson-${id}">Сабақты ашу</a>` });
 }
 
 /* ---------- Статистика ---------- */

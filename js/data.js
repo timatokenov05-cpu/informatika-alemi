@@ -39,7 +39,7 @@ const TRAINS = {
 
 const Data = {
   files: { 5: ['plus5a', 'plus5b'], 6: ['plus6a', 'plus6b'], 7: ['plus7a', 'plus7b'], 8: ['plus8a', 'plus8b'], 9: ['plus9a', 'plus9b'], 10: ['plus10a', 'plus10b', 'plus10c'], 11: ['plus11a', 'plus11b'] },
-  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples'], practice: ['js/practice', 'data/tasks'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class', 'js/account'], acct: ['js/account'], race: ['js/class', 'js/account', 'js/race'] },
+  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples', 'data/goals'], practice: ['js/practice', 'data/tasks'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class', 'js/account'], acct: ['js/account'], race: ['js/class', 'js/account', 'js/race'] },
   cache: {},
   url: f => `${f}.js?v=${(window.IA_FILES || {})[f + '.js'] || '0'}`,
   load(f) {
@@ -51,7 +51,7 @@ const Data = {
   },
   mod(m) { return Promise.all(this.mods[m].map(f => this.load(f))); },
   // Сұрақтар (тест, емтихан) үшін
-  need(grades) { return Promise.all([...new Set(grades)].flatMap(g => this.files[g] || []).concat('multi').map(f => this.load('data/' + f))); },
+  need(grades) { return Promise.all([...new Set(grades)].flatMap(g => this.files[g] || []).concat('multi', 'qx').map(f => this.load('data/' + f)).concat(this.load('js/qx'))); },
   // Сабақ беті үшін: мәтін, ойын, мысал, видео, редактор
   lesson(g) { return Promise.all([this.need([g]), this.text(g), this.mod('lesson')]); },
   async text(g) {
@@ -62,7 +62,7 @@ const Data = {
   // Бос уақытта келесі сабақтың файлдарын алдын ала жүктеп қою (трафикті үнемдеу режимінде жасалмайды)
   ahead(g) {
     const c = navigator.connection || {}; if (!g || c.saveData || /2g/.test(c.effectiveType || '') || this.done === g) return; this.done = g;
-    const go = () => [...this.files[g].map(f => 'data/' + f), 'data/g' + g, 'data/multi', 'js/ai', ...this.mods.lesson].forEach(f => { if (this.cache[f]) return; const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = this.url(f); document.head.appendChild(l); });
+    const go = () => [...this.files[g].map(f => 'data/' + f), 'data/g' + g, 'data/multi', 'data/qx', 'js/qx', 'js/ai', ...this.mods.lesson].forEach(f => { if (this.cache[f]) return; const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'script'; l.href = this.url(f); document.head.appendChild(l); });
     window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
   }
 };
@@ -71,14 +71,17 @@ const Data = {
 function lessonQuestions(id) {
   const P = (window.PLUS || {})[id], out = P && P.q ? P.q.map(x => ({ q: x[0], right: [].concat(x[1]), wrong: [].concat(x[2]), why: x[3] || '', from: id })) : [];
   for (const m of window.MULTI || []) if (m[0] === id) out.push({ q: m[1], right: m[2], wrong: m[3], why: m[4] || '', from: id });
+  if (window.QT) out.push(...QT.of(id));
   return out;
 }
-// Сабақтардан біркелкі іріктеу: алдымен әр сабақтан бір сұрақ, сосын екінші айналым
+const seenN = q => { const a = Store.s.seen[Store.qid(q)]; return a ? a[0] + a[1] : 0; };
+// Сабақтардан біркелкі іріктеу: әр айналымда әр сабақтан бір сұрақ. Бұрын шықпаған сұрақтар алдымен алынады, сондықтан қор бітпейінше қайталанбайды
 function pickQuestions(ids, N, r) {
-  const pools = ids.map(id => U.shuffle(lessonQuestions(id), r)).filter(p => p.length), order = U.shuffle(pools.map((_, i) => i), r), out = [], seen = new Set();
-  for (let round = 0; out.length < N && pools.some(p => p[round]); round++) for (const i of order) { const q = pools[i][round]; if (out.length < N && q && !seen.has(q.q)) { seen.add(q.q); out.push(q); } }
+  const fresh = L => U.shuffle(L, r).map(q => [seenN(q), q]).sort((a, b) => a[0] - b[0]), pools = ids.map(id => fresh(lessonQuestions(id))).filter(p => p.length), out = [], had = new Set();
+  for (let round = 0; out.length < N && pools.some(p => p[round]); round++) for (const p of U.shuffle(pools.filter(p => p[round]), r).sort((a, b) => a[round][0] - b[round][0])) { const q = p[round][1], k = q.x || q.q; if (out.length < N && !had.has(k)) { had.add(k); out.push(q); } }
   return U.shuffle(out, r);
 }
+const bankInfo = ids => { const L = ids.flatMap(lessonQuestions); return { n: L.length, fresh: L.filter(q => !seenN(q)).length }; };
 
 /* Деңгейлердің ашылуы: өз сыныбыңа дейінгі деңгейлер ашық, келесісі алдыңғы деңгейдің тестін тапсырғанда ашылады */
 function levelOpen(w, i) {

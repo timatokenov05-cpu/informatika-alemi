@@ -279,3 +279,9 @@ code{font-family:var(--mono);font-size:.92em}
 body[data-page=teacher] .aibtn{display:none}.stl{margin-bottom:18px}.pyb{scroll-margin-top:72px}
 @media(max-width:620px){.pyp .ide-ln,.pyp .ide-code{height:min(42vh,340px)}.pyb .btn{flex:1 1 auto;padding-inline:14px}.pyp .ide{padding:10px;margin:0 -8px}}
 .pairs>div,.pr{min-width:0}.pr em{min-width:0;overflow-wrap:anywhere}
+/* ---------- Сұрақтың қосымша түрлері ---------- */
+.cl.ro .cline{cursor:default}.cl.ro .cline:hover{background:none}.cline input,.qfill input{border:1.5px solid #B9C3D6;border-radius:8px;min-height:40px;padding:3px 9px;font:16px var(--mono);max-width:100%;background:#fff;color:var(--ink)}.cline:has(input){min-height:50px}.qfill{font-size:18px;line-height:2.6;margin:0}
+input.ok{border-color:var(--ok)!important;background:var(--okbg)!important}input.bad{border-color:var(--bad)!important;background:var(--badbg)!important}
+.qfigb{background:#fff;border-radius:14px;padding:14px;margin:0 0 14px;text-align:center}.qfig{max-width:100%;height:auto}.qfig text{font:700 13px var(--font);fill:var(--ink)}.qfig .st{fill:var(--ink2);font-size:12px}.qfig .sl{fill:none;stroke:var(--ink2);stroke-width:1.8}.qfig .sa{fill:var(--ink2)}.qfig .sb{fill:#DDE8FF;stroke:#7C9DE6}.qfig .sq{fill:#FFE9AF;stroke:#D9A300}.qfig .sd{fill:#257de0}.qfig .so{fill:#E8730C}.qfig .sr2{fill:none;stroke:#257de0;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.mi .cl,.mi .qfigb,.err .cl,.err .qfigb{margin:8px 0;max-width:640px}
+#exh .kl label{padding:6px 0}
