@@ -7,7 +7,10 @@ const ROUTES = [
   [/^worlds$/, () => worldsPage(), 'worlds'], [/^world-(\w+)$/, m => worldPage(m[1]), 'worlds'], [/^(level|trial)-([\w-]+)$/, (m, t) => worldTest(m[1], m[2], t), 'worlds'],
   [/^practice$/, () => practiceHub(), 'practice'], [/^practice-(\w+?)(?:-(\w+))?$/, (m, t) => part('practice', t, () => { const r = redoTask; redoTask = null; return Practice.page(m[1], m[2], t, r); }), 'practice'], [/^(blitz|marathon)$/, (m, t) => quick(m[1], t), 'practice'],
   [/^exam$/, (m, t) => examPage(t), 'exam'], [/^stats$/, () => statsPage(), 'stats'], [/^mistakes$/, (m, t) => mistakesPage(t), 'stats'], [/^drill-(\d+-\d+)$/, (m, t) => drillPage(m[1], t), 'stats'],
-  [/^python(?:-\w+)?$/, (m, t) => part('py', t, () => PyPage.show()), 'practice'], [/^place$/, (m, t) => part('study', t, () => Study.place(t)), 'stats'], [/^plan$/, (m, t) => part('study', t, () => Study.plan(t)), 'stats'], [/^teacher$/, (m, t) => part('cls', t, () => ClassUI.teacher(t)), 'profile'], [/^profile$/, () => profilePage(), 'profile']
+  [/^python(?:-\w+)?$/, (m, t) => part('py', t, () => PyPage.show()), 'practice'], [/^place$/, (m, t) => part('study', t, () => Study.place(t)), 'stats'], [/^plan$/, (m, t) => part('study', t, () => Study.plan(t)), 'stats'], [/^teacher$/, (m, t) => part('cls', t, () => ClassUI.teacher(t)), 'profile'], [/^race$/, (m, t) => part('race', t, () => Race.page(t)), 'stats'], [/^special$/, (m, t) => part('race', t, () => Race.special(t)), 'stats'], [/^cert-([\w-]+)$/, (m, t) => part('race', t, () => Race.cert(m[1], t)), 'profile'],
+  // Шақыру сілтемелері: сыныпқа және достар жарысына
+  [/^join-([A-Za-z0-9]{6})$/, (m, t) => part('cls', t, () => { history.replaceState(null, '', '#profile'); profilePage(); ClassUI.join(m[1].toUpperCase()); }), 'profile'], [/^duel-([A-Za-z0-9]{6})$/, (m, t) => part('race', t, () => { history.replaceState(null, '', '#race'); Race.page(t); Race.form(false, m[1].toUpperCase()); }), 'stats'],
+  [/^profile$/, () => profilePage(), 'profile']
 ];
 let turn = 0, redoTask = null;
 // Беттің кодын алғаш ашқанда жүктеу
