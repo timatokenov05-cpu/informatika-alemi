@@ -11,7 +11,7 @@ const lessonRow = l => { const L = Store.s.lessons[l.id] || {}; return `<a class
 
 /* ---------- Басты бет ---------- */
 function home() {
-  setTheme(null); document.title = 'Информатика әлемі';
+  refreshPlan(); setTheme(null); document.title = 'Информатика әлемі';
   const { S, lv, pr } = totals(), P = S.profile, nx = nextLesson(), known = !!P.grade, st = Store.streak(), errs = Store.openErrs().length, due = Store.dueErrs().length, weak = weakTopics()[0], plan = Store.planStat(), tasks = classTasks();
   const D = Store.daily(), days = Array.from({ length: 7 }, (_, i) => Store.shift(Store.day(), i - 6));
   app.innerHTML = `<section class="space"><div class="space-in"><div class="hi">
@@ -29,6 +29,26 @@ function home() {
     <section class="links3"><a href="#mistakes">${icon('redo')}<b>Қателермен жұмыс</b><span>${errs + due ? [errs ? `түзету керек: ${errs}` : '', due ? `қайталау: ${due}` : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) : 'Әзірге қате жоқ'}</span></a><a href="#python">${icon('code')}<b>Python редакторы</b><span>Код жазып, осы жерде бірден іске қос</span></a><a href="#place">${icon('target')}<b>Деңгейіңді анықта</b><span>${S.place ? `Соңғы рет: ${fmtDate(S.place.ts)}` : '10 минуттық тест қай тақырып олқы екенін көрсетеді'}</span></a></section></div>`;
   const ct = app.querySelector('.cont'); if (ct && nx) ct.onclick = () => { if (nx.cont) jumpTo = nx.l.id; };
   app.querySelectorAll('.gpick button').forEach(b => b.onclick = () => { Store.profile({ grade: +b.dataset.g }); editProfile(true); });
+}
+
+/* Тақырыптардың тізбегі: алдыңғысын білмей, келесісін түсіну қиын. Мысалы: деректер типі → шарт → цикл → массив → функция */
+const CHAINS = ['6-12 6-13 6-14 6-15 6-16 6-17 7-16 7-18 7-17 7-19 8-13 8-14 8-15 8-16 8-17 8-18 9-13 9-14 9-15 9-16 9-17 9-18 10-15 10-16 10-17 10-18 10-19 10-20', '5-04 7-01 7-03 8-01 10-08 10-14', '7-18 10-09 10-10 10-11 10-12 10-13', '7-10 7-11 7-12 7-13 7-14 8-06 8-07 8-08 8-09 8-10 8-11 8-12 8-24', '9-09 9-10 9-11 9-12 10-22 10-23 10-24 10-25 10-26 10-27 10-28', '5-02 7-05 8-03 10-01 10-02 10-03 10-04', '5-18 5-19 7-06 8-05 10-05 10-06 10-07', '5-22 6-23 7-24 8-23 8-25 9-26 10-36 10-37 10-38 10-39 10-40 11-01 11-02 11-03 11-04 11-05 11-06 11-07', '10-29 10-30 10-31 10-32 10-33 10-34 10-35'].map(c => c.split(' '));
+// Сабаққа дейін керек, бірақ нақты дерек бойынша олқы тақырыптар (тест нәтижесі төмен немесе бастапқы тест олқылық көрсеткен)
+function gapsBefore(id) {
+  const P = Store.s.place, low = x => { const m = Store.mastery(x), n = ((Store.s.topics[x] || {}).r || '').length; if (n >= 4) return m < 70; if (Store.isDone(x)) return false; const w = P && P.w[LESSON[x].world]; return !!w && w.g < LESSON[x].grade && LESSON[x].grade <= P.g; };
+  return [...new Set(CHAINS.filter(c => c.includes(id)).flatMap(c => c.slice(0, c.indexOf(id))))].filter(x => LESSON[x] && low(x));
+}
+/* Жоспарды прогреске қарай жаңарту: күніне бір рет. Орындалғаны орнында қалады, үлгермегені алдағы күндерге жылжиды, жаңадан шыққан әлсіз тақырып қосылады */
+function refreshPlan() {
+  const P = Store.s.plan, td = Store.day(); if (!P || P.up === td) return; const st = Store.planStat(); if (!st || st.d === st.n) return;
+  const per = Math.max(2, ...P.days.map(d => d.items.length)), has = new Set(P.days.flatMap(d => d.items.map(x => x.id))), days = [], late = []; let note = [];
+  for (const d of P.days) { if (d.d >= td) { days.push({ d: d.d, items: d.items.slice() }); continue; } const ok = d.items.filter(Store.planDone), no = d.items.filter(x => !Store.planDone(x)); if (ok.length) days.push({ d: d.d, items: ok }); late.push(...no); }
+  if (late.length) note.push(`үлгермеген ${late.length} тапсырма алдағы күндерге жылжыды`);
+  const add = [], fresh = P.up ? weakTopics().filter(x => x.pc < 60 && !has.has('L:' + x.l.id)).slice(0, 1).map(x => ({ id: 'L:' + x.l.id, why: `Соңғы жауаптардың ${x.pc}%-ы ғана дұрыс.` })) : [];
+  for (const f of fresh) { const g = gapsBefore(f.id.slice(2)).find(x => !has.has('L:' + x)); if (g) add.push({ id: 'L:' + g, why: `«${LESSON[f.id.slice(2)].t}» тақырыбына дейін керек.`, n0: 0, add: 1 }); add.push({ ...f, n0: 0, add: 1 }); }
+  if (add.length) note.push(`жаңа нәтижелерің бойынша қосылғаны: ${add.map(x => LESSON[x.id.slice(2)].t).join(', ')}`);
+  let day = td; const put = x => { for (let k = 0; k < 40; k++) { let d = days.find(q => q.d === day); if (!d) { d = { d: day, items: [] }; days.push(d); } if (d.items.length < per) { d.items.push(x); return; } day = Store.shift(day, 1); } }; [...late, ...add].forEach(put);
+  Store.put('plan', { ...P, up: td, note: note.length ? note.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : '', days: days.filter(d => d.items.length).sort((a, b) => a.d < b.d ? -1 : 1) });
 }
 
 /* Бүгінгі жұмыс: мұғалім тапсырмасы мен оқу жоспары. Жоспар жоқ болса, неден бастау керегі айтылады */

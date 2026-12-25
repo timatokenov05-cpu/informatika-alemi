@@ -49,7 +49,8 @@ var Study = {
     app.innerHTML = `<header class="lhead"><h1>Деңгейіңнің картасы</h1><p class="lead">${good.length ? `Сыныбыңа сай: ${names(good)}. ` : ''}${weak.length ? `Толықтыру керек: ${names(weak)}.` : 'Барлық тақырып сыныбыңа сай!'}</p></header>
       <section class="block"><div class="plmap">${R.map(({ w, x, v }) => `<a href="#world-${w.id}">${planetSVG(w, null)}<span><b>${w.name}</b><small>сұрақ: ${x.n}, дұрысы: ${x.c}</small></span><em class="${v[1]}">${v[0]}</em></a>`).join('')}</div>
       <p class="sub">${fmtDate(P.ts)} тапсырылды, ${P.g}-сынып. Әр тақырыптан ${this.PER} сұрақ қана болды, сондықтан бұл дәл баға емес, неден бастау керегін көрсететін болжам.</p>
-      <div class="row"><a class="btn" href="#plan">Оқу жоспарын құру</a><button class="btn ghost" type="button" id="pagain">Қайта тапсыру</button></div></section>`;
+      ${this.first(P).length ? `<h3 class="mh">Неден баста</h3><div class="lrows">${this.first(P).map(id => lessonRow(LESSON[id])).join('')}</div>` : ''}
+      <div class="row" style="margin-top:14px"><a class="btn" href="#plan">Оқу жоспарын құру</a><button class="btn ghost" type="button" id="pagain">Қайта тапсыру</button></div></section>`;
     app.querySelector('#pagain').onclick = () => { const id = turn; this.placeStart({ ok: () => id === turn }); scrollTo(0, 0); };
   },
 
@@ -58,10 +59,12 @@ var Study = {
   // Жоспарға кіре алатын тапсырмалар: тек нақты дерекке сүйенеді, әрқайсысының себебі бар
   items(goal) {
     const S = Store.s, G = myGrade() || 7, g = GRADES.find(x => x.n === G), out = [], seen = new Set(), add = (sc, id, t, why) => { if (!seen.has(id)) { seen.add(id); out.push({ sc, id, t, why }); } }, wt = { gap: [3, 3, 1], next: [1, 1.5, 3], exam: [2, 3, 1.5] }[goal];
-    if (S.place) for (const w of WORLDS) { const x = S.place.w[w.id]; if (!x || x.g >= x.max) continue; w.levels.filter(l => l.g > x.g && l.g <= x.max && l.g >= S.place.g - 3).flatMap(l => l.lessons).filter(id => !Store.isDone(id)).slice(0, 4).forEach((id, i) => add(wt[0] * (4 - i * 0.6 + (LESSON[id].grade < G ? 1 : 0)), 'L:' + id, `${LESSON[id].t} (${LESSON[id].grade}-сынып)`, `бастапқы тестте «${w.short}» тақырыбы ${x.g ? `${x.g}-сынып деңгейінде қалды` : 'әлсіз шықты'}`)); }
+    if (S.place && S.place.g) for (const w of WORLDS) { const x = S.place.w[w.id]; if (!x || x.g >= x.max) continue; w.levels.filter(l => l.g > x.g && l.g <= x.max && l.g >= S.place.g - 3).flatMap(l => l.lessons).filter(id => !Store.isDone(id)).slice(0, 4).forEach((id, i) => add(wt[0] * (4 - i * 0.6 + (LESSON[id].grade < G ? 1 : 0)), 'L:' + id, `${LESSON[id].t} (${LESSON[id].grade}-сынып)`, `бастапқы тестте «${w.short}» тақырыбы ${x.g ? `${x.g}-сынып деңгейінде қалды` : 'әлсіз шықты'}`)); }
     weakTopics().slice(0, 10).forEach((x, i) => add(wt[1] * (4.5 - i * 0.2), 'L:' + x.l.id, `${x.l.t} (${x.l.grade}-сынып)`, `осы тақырыптағы жауаптардың ${x.pc}%-ы дұрыс`));
     const by = {}; Store.openErrs().forEach(e => { if (e.from) by[e.from] = (by[e.from] || 0) + 1; }); Object.entries(by).filter(x => LESSON[x[0]]).sort((a, b) => b[1] - a[1]).slice(0, 8).forEach(([id, n], i) => add(wt[1] * (4.2 - i * 0.3), 'E:' + id, `Қателерді түзету: ${LESSON[id].t}`, `түзетілмеген қате: ${n}`));
     if (g) g.lessons.filter(l => !Store.isDone(l.id)).slice(0, 12).forEach((l, i) => add(wt[2] * (4 - i * 0.25), 'L:' + l.id, `${l.t} (${G}-сынып)`, 'сыныбыңның келесі сабағы'));
+    // Алдын ала керек тақырыптар: негізгі тапсырмадан бұрын тұрады
+    for (const x of out.filter(y => y.id[0] === 'L').slice(0, 12)) for (const p of gapsBefore(x.id.slice(2)).slice(0, 2)) add(x.sc + 0.5, 'L:' + p, `${LESSON[p].t} (${LESSON[p].grade}-сынып)`, `«${LESSON[x.id.slice(2)].t}» тақырыбына дейін керек, бірақ әлі олқы`);
     WORLDS.flatMap(w => { const m = Store.masteryOf(w.lessons), x = S.place && S.place.w[w.id], low = (m && m.pc < 70) || (x && x.g < x.max); return w.tasks.map(t => [t, w, low]); }).sort((a, b) => b[2] - a[2]).forEach(([t, w, low]) => { const p = S.prac[t]; add(low ? 3.4 : goal === 'exam' ? 2 : 1.2, 'P:' + t, `Тренажёр: ${TRAINS[t].name}`, p && p.n >= 5 ? `бұл тренажёрда ${p.n} тапсырма шешілген, дұрысы: ${p.c}` : `«${w.short}» тақырыбына жаттығу`); });
     return out.sort((a, b) => b.sc - a.sc);
   },
@@ -72,7 +75,14 @@ var Study = {
   local(L, days, per) {
     const left = L.slice(), out = []; for (let d = 0; d < days && left.length; d++) { const it = []; while (it.length < per && left.length) { let i = left.findIndex(x => !it.some(y => y.id[0] === x.id[0])); if (i < 0) i = 0; it.push(left.splice(i, 1)[0]); } out.push({ items: it.map(x => ({ id: x.id, why: x.why.replace(/^./, c => c.toUpperCase()) + '.' })) }); } return { summary: '', days: out };
   },
-  plan(token) { document.title = 'Оқу жоспары'; Store.s.plan ? this.planShow() : this.planForm(token); },
+  // Бір тізбектегі сабақтар жоспарда өз ретімен тұруы керек (ИнфоAI құрған жоспарға да қатысты)
+  sortChain(days) {
+    for (const C of CHAINS) { const at = []; days.forEach((d, i) => d.items.forEach((x, k) => { if (x.id[0] === 'L' && C.includes(x.id.slice(2))) at.push([i, k]); })); const L = at.map(([i, k]) => days[i].items[k]).sort((a, b) => C.indexOf(a.id.slice(2)) - C.indexOf(b.id.slice(2))); at.forEach(([i, k], n) => { days[i].items[k] = L[n]; }); }
+    return days;
+  },
+  // Неден бастау керек: олқы әлемдердің алғашқы өтілмеген сабақтары
+  first(P) { return WORLDS.filter(w => P.w[w.id] && P.w[w.id].g < P.w[w.id].max).map(w => { const x = P.w[w.id], id = w.levels.filter(l => l.g > x.g && l.g <= x.max && l.g >= P.g - 3).flatMap(l => l.lessons).find(i => !Store.isDone(i)); if (!id) return null; return gapsBefore(id).find(i => !Store.isDone(i)) || id; }).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 4); },
+  plan(token) { document.title = 'Оқу жоспары'; refreshPlan(); Store.s.plan ? this.planShow() : this.planForm(token); },
   planForm(token) {
     const F = this.F = this.F || { goal: 'gap', days: 5, week: 5, per: 2 }, known = Store.s.place || Store.s.cnt.ans > 20;
     app.innerHTML = `<header class="lhead"><h1>Жеке оқу жоспары</h1><p class="lead">Жоспар тест нәтижелерің, қателерің және өтілмеген сабақтарың бойынша құрылады.</p></header>
@@ -93,15 +103,15 @@ var Study = {
     const days = Math.min(F.days, Math.ceil(take.length / F.per)); let P = null, by = 'ai';
     try { await Data.mod('ai'); const r = await AI.call({ mode: 'plan', plan: { goal: this.GOALS[F.goal], days, per: F.per, items: take.map(({ id, t, why }) => ({ id, t: t.slice(0, 120), why: why.slice(0, 160) })) } }); if (r && r.ok && r.plan) P = r.plan; } catch (e) { }
     if (!P) { P = this.local(take, days, F.per); by = 'site'; } if (!token.ok()) return;
-    const D = this.dates(P.days.length, F.week), why = Object.fromEntries(take.map(x => [x.id, x.why.replace(/^./, c => c.toUpperCase()) + '.']));
-    Store.put('plan', { ts: Date.now(), by, goal: this.GOALS[F.goal], summary: P.summary || '', days: P.days.map((d, i) => ({ d: D[i], items: d.items.map(x => ({ id: x.id, why: x.why || why[x.id] || '', n0: x.id[0] === 'P' ? (Store.s.prac[x.id.slice(2)] || {}).n || 0 : 0 })) })) }); this.planShow(); scrollTo(0, 0);
+    this.sortChain(P.days); const D = this.dates(P.days.length, F.week), why = Object.fromEntries(take.map(x => [x.id, x.why.replace(/^./, c => c.toUpperCase()) + '.']));
+    Store.put('plan', { ts: Date.now(), up: Store.day(), by, goal: this.GOALS[F.goal], summary: P.summary || '', days: P.days.map((d, i) => ({ d: D[i], items: d.items.map(x => ({ id: x.id, why: x.why || why[x.id] || '', n0: x.id[0] === 'P' ? (Store.s.prac[x.id.slice(2)] || {}).n || 0 : 0 })) })) }); this.planShow(); scrollTo(0, 0);
   },
   planShow() {
     const P = Store.s.plan, s = Store.planStat(), td = Store.day(), left = d => d.items.some(x => !Store.planDone(x));
     app.innerHTML = `<header class="lhead"><h1>Жеке оқу жоспары</h1><p class="lead">${U.esc(P.goal)}. Орындалғаны: ${s.d} / ${s.n}</p>${bar(s.pc)}</header>
-      ${P.summary ? `<p class="note">${U.esc(P.summary)}</p>` : ''}
+      ${P.summary ? `<p class="note">${U.esc(P.summary)}</p>` : ''}${P.note ? `<p class="note"><b>Жоспар жаңартылды.</b> ${U.esc(P.note)}</p>` : ''}
       <section class="block"><div class="plan">${P.days.map(d => `<div class="pday ${d === s.next ? 'now' : ''}"><h2>${fmtDate(new Date(d.d + 'T12:00'))}<small>${d.d === td ? 'бүгін' : d.d < td && left(d) ? 'өтіп кетті, бірақ әлі орындауға болады' : !left(d) ? 'орындалды' : ''}</small></h2><ul class="plist">${d.items.map(planItem).join('')}</ul></div>`).join('')}</div>
-      <p class="sub">Тапсырма өзі белгіленеді: сабақ тесті ${Store.PASS}%-ға тапсырылғанда, тақырыптың барлық қатесі түзетілгенде немесе тренажёрда 5 тапсырма шешілгенде. ${P.by === 'ai' ? 'Жоспарды ИнфоAI сайттағы нәтижелеріңнен құрды.' : 'ИнфоAI жауап бермегендіктен, жоспарды сайт нәтижелерің бойынша өзі құрды.'}</p>
+      <p class="sub">Тапсырма өзі белгіленеді: сабақ тесті ${Store.PASS}%-ға тапсырылғанда, тақырыптың барлық қатесі түзетілгенде немесе тренажёрда 5 тапсырма шешілгенде. Жоспар күн сайын нәтижеңе қарай жаңарады: үлгермегенің алға жылжиды, жаңа әлсіз тақырып қосылады. ${P.by === 'ai' ? 'Жоспарды ИнфоAI сайттағы нәтижелеріңнен құрды.' : 'ИнфоAI жауап бермегендіктен, жоспарды сайт нәтижелерің бойынша өзі құрды.'}</p>
       <div class="row"><button class="btn ${s.d === s.n ? '' : 'ghost'}" type="button" id="pnew">Жаңа жоспар құру</button></div></section>`;
     app.querySelector('#pnew').onclick = () => { const go = () => { Store.put('plan', null); const id = turn; this.planForm({ ok: () => id === turn }); scrollTo(0, 0); }; if (s.d === s.n || !s.d) return go(); Modal.open('Жаңа жоспар құрасың ба?', `<p>Қазіргі жоспар өшеді. Орындаған сабақтарың мен ұпайларың сақталады.</p><div class="row end"><button class="btn ghost" type="button" data-n>Болдырмау</button><button class="btn" type="button" data-y>Жаңасын құру</button></div>`, m => { m.querySelector('[data-n]').onclick = () => Modal.close(); m.querySelector('[data-y]').onclick = () => { Modal.close(); go(); }; }); };
   }
