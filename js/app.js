@@ -40,10 +40,24 @@ document.querySelector('.logo').insertAdjacentHTML('afterbegin', robotSVG('happy
 document.querySelector('#aibtn').insertAdjacentHTML('afterbegin', robotSVG('happy'));
 document.querySelector('#aibtn').onclick = () => withAI(a => a.toggle());
 document.querySelector('.skip').onclick = e => { e.preventDefault(); app.focus(); };
-document.addEventListener('click', e => { if (e.target.closest('[data-search]')) Search.open(); if (e.target.closest('[data-reload]')) { route(); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-search]')) Search.open(); if (e.target.closest('[data-reload]')) { route(); } if (e.target.closest('[data-fresh]')) location.reload(); });
 document.addEventListener('keydown', e => { if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !Modal.m && !Shell.ov) { e.preventDefault(); Search.open(); } });
 Store.on(t => { if (t === 'change') chrome(); });
 window.addEventListener('hashchange', route);
+/* Жаңа нұсқа шықса, ашық тұрған бет ескі файлдармен жүре бермейді: бетке оралғанда не басқа бөлімге өткенде тексеріп, өзі жаңарады.
+   Тест, емтихан, терезе не чат ашық тұрса, жұмысты үзбейді, тек батырма көрсетеді */
+let verAt = Date.now(), navAt = 0;
+const calm = () => !Modal.m && !Shell.ov && !(window.AI && AI.el) && (/^(|worlds|practice|stats|profile|race|plan|mistakes|(grade|world)-\w+)$/.test(location.hash.slice(1)) || (Date.now() - navAt < 3000 && !/^(exam|level|trial|final|special|place|python)/.test(location.hash.slice(1))));
+async function fresh(gap) {
+  if (window.IA_PREVIEW || !/^https?:$/.test(location.protocol) || Date.now() - verAt < gap) return; verAt = Date.now();
+  let h; try { const r = await fetch('./?u=' + verAt, { cache: 'no-store' }); if (!r.ok) return; h = await r.text(); } catch (e) { return; }
+  const now = [...document.querySelectorAll('script[src],link[href]')].map(e => e.getAttribute('src') || e.getAttribute('href')), L = [...h.matchAll(/(?:src|href)="((?:js|data|assets)\/[\w.-]+\?v=\w+)"/g)].map(m => m[1]), neu = L.filter(x => !now.includes(x)).join();
+  if (!L.length || !neu) return; let last = ''; try { last = sessionStorage.getItem('ia:new') || ''; sessionStorage.setItem('ia:new', neu); } catch (e) { }
+  if (calm() && last !== neu) return location.reload();   // бір нұсқа үшін бір рет қана, желі ескісін қайтарса, айналып қалмайды
+  Toast.show(`<span>Сайттың жаңа нұсқасы шықты.</span> <button class="btn small" type="button" data-fresh>Жаңарту</button>`, '', 15000);
+}
+window.addEventListener('hashchange', () => { navAt = Date.now(); fresh(120000); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(60000); });
 /* Оқу уақыты: бет көрініп тұрғанда және соңғы минутта қозғалыс болғанда ғана саналады. Ашық тұрған бос бет есептелмейді */
 let moved = Date.now(), spent = 0; ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, () => { moved = Date.now(); }, { passive: true, capture: true }));
 setInterval(() => { if (document.hidden || !document.hasFocus()) return; const film = document.activeElement && document.activeElement.tagName === 'IFRAME'; if (Date.now() - moved > (film ? 600000 : 60000)) return; spent += 10; if (spent >= 60) { Store.tick(spent); spent = 0; } }, 10000);
