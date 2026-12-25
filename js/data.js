@@ -34,12 +34,16 @@ const TRAINS = {
   pybug: { name: 'Python кодындағы қате', icon: 'code', about: 'Қатесі бар жолды тауып, түзет' },
   excel: { name: 'Кесте формулалары', icon: 'chart', about: 'Excel формуласын толықтыр' },
   logic: { name: 'Логика', icon: 'target', about: 'Жұмбақтар, шарттар және ақиқат кестелері' },
-  sec: { name: 'Қауіпсіздік жағдаяттары', icon: 'shield', about: 'Қалай әрекет ету керегін шеш' }
+  sec: { name: 'Қауіпсіздік жағдаяттары', icon: 'shield', about: 'Қалай әрекет ету керегін шеш' },
+  pc: { name: 'Компьютерді құрастыру', icon: 'chip', about: 'Бөлшектерді таңдап, сыйысымдылығын тексер' },
+  blocks: { name: 'Алгоритм құрастыру', icon: 'blocks', about: 'Блоктардан бағдарлама жинап, роботты жеткіз' },
+  fill: { name: 'Кодты толықтыру', icon: 'braces', about: 'Python кодындағы бос орындарды толтыр' },
+  cyber: { name: 'Киберқауіпсіздік симуляторы', icon: 'radar', about: 'Шабуылға ұшырадың: қадам сайын шешім қабылда' }
 };
 
 const Data = {
   files: { 5: ['plus5a', 'plus5b'], 6: ['plus6a', 'plus6b'], 7: ['plus7a', 'plus7b'], 8: ['plus8a', 'plus8b'], 9: ['plus9a', 'plus9b'], 10: ['plus10a', 'plus10b', 'plus10c'], 11: ['plus11a', 'plus11b'] },
-  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples', 'data/goals'], practice: ['js/practice', 'data/tasks'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class', 'js/account'], acct: ['js/account'], race: ['js/class', 'js/account', 'js/race'] },
+  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples', 'data/goals'], practice: ['js/practice', 'data/tasks', 'js/qx', 'js/trainers2', 'data/tasks2'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class', 'js/account'], acct: ['js/account'], race: ['js/class', 'js/account', 'js/race'] },
   cache: {},
   url: f => `${f}.js?v=${(window.IA_FILES || {})[f + '.js'] || '0'}`,
   load(f) {

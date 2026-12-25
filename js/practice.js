@@ -1,4 +1,4 @@
-/* Интерактивті практика: 9 тренажёр. Тапсырмалар data/tasks.js файлынан алынады немесе жаңадан құрастырылады */
+/* Интерактивті практика: 9 тренажёр (қалған төртеуі js/trainers2.js ішінде). Тапсырмалар data/tasks.js файлынан алынады немесе жаңадан құрастырылады */
 'use strict';
 const ALPHA = 'АӘБВГҒДЕЁЖЗИЙКҚЛМНҢОӨПРСТУҰҮФХҺЦЧШЩЪЫІЬЭЮЯ';
 const WORDS = ['БАЛА', 'КІТАП', 'РОБОТ', 'ҚАЛА', 'АЛМА', 'ТАУ', 'ДОС', 'КОД', 'БИТ', 'ЖЕЛІ', 'ФАЙЛ', 'ДЕРЕК', 'САН', 'ДАЛА', 'ОЙЫН', 'БІЛІМ', 'СУРЕТ', 'ДӘПТЕР'];
@@ -234,7 +234,7 @@ var Practice = {
         const got = Store.task(type, cfg.lv, ok, { id: t.id, q: t.q, right: t.right, why: t.why, redo: { type, w: cfg.w || '', b: cfg.b, lv: cfg.lv, seed, seed0, k: kk, idx: t.idx != null ? t.idx : null } });
         if (ok) good++; xp += got;
         fb.className = 'qfb ' + (ok ? 'is-ok' : 'is-bad');
-        fb.innerHTML = `<div><b>${ok ? `${U.pick(Math.random, PRAISE)} +${got} XP` : 'Қате'}</b>${ok ? '' : `<p>Дұрыс жауап: <span class="okt" lang="kk">${U.esc(t.right)}</span></p>`}${t.why ? `<p lang="kk">${U.esc(t.why)}</p>` : ''}<button class="btn small" type="button">${k < N ? 'Келесі тапсырма' : 'Нәтижені көру'}</button></div>`;
+        fb.innerHTML = `<div><b>${ok ? `${U.pick(Math.random, PRAISE)}${got ? ` +${got} XP` : ''}` : 'Қате'}</b>${ok ? '' : `<p>Дұрыс жауап: <span class="okt" lang="kk">${U.esc(t.right)}</span></p>`}${t.why ? `<p lang="kk">${U.esc(t.why)}</p>` : ''}<button class="btn small" type="button">${k < N ? 'Келесі тапсырма' : 'Нәтижені көру'}</button></div>`;
         const nb = fb.querySelector('button'); nb.onclick = next; nb.focus({ preventScroll: true }); if (fb.getBoundingClientRect().bottom > innerHeight - 70) fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       };
     };
