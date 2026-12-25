@@ -298,3 +298,4 @@ input.ok{border-color:var(--ok)!important;background:var(--okbg)!important}input
 @media print{.noprint{display:none!important}.cert{-webkit-print-color-adjust:exact;print-color-adjust:exact;margin-top:12mm}}
 .scroll{position:relative}.wkl li{grid-template-columns:28px minmax(0,1fr) 52px;padding:6px 0;row-gap:2px}.wkl .pbar{grid-column:2/-1;grid-row:2}.wkl b{grid-row:1;grid-column:3}
 .hst{margin-top:10px}.hst .ic{width:22px;height:22px;color:var(--blue);flex:none}.hst b{font-size:14.5px;white-space:nowrap;color:var(--ok)}.tlist li{padding:5px 0}
+@media(max-width:360px){.ig li,.ig-s div{overflow-wrap:anywhere;hyphens:auto;min-width:0}}

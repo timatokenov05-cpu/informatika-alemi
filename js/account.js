@@ -59,7 +59,7 @@ var Account = {
     }
     this.more = true; return done('ok');
   },
-  later(ms = 25000) { if (!this.tm) this.tm = setTimeout(() => { this.tm = null; this.sync(); }, ms); },
+  later(ms = 45000) { if (!this.tm) this.tm = setTimeout(() => { this.tm = null; this.sync(); }, ms); },
   auto() {
     if (this.on) return; this.on = 1; Store.on(t => { if (t === 'change' && this.a && !this.a.out && !this.job) this.later(); });
     addEventListener('online', () => this.sync()); document.addEventListener('visibilitychange', () => { if (!this.a || this.a.out) return; if (document.hidden) { if (this.tm) { clearTimeout(this.tm); this.tm = null; this.sync(); } } else if (Date.now() - (this.a.up || 0) > 60000) this.sync(); }); this.sync();
@@ -88,7 +88,7 @@ var Account = {
     let R = role === 'teacher' ? 'teacher' : 'student';
     this.form('Аккаунт ашу', `<div class="fld"><span>Кім боласың?</span><div class="seg" role="group">${[['student', 'Оқушы'], ['teacher', 'Мұғалім']].map(([k, t]) => `<button type="button" data-r="${k}">${t}</button>`).join('')}</div></div>
       ${this.field('al', 'Логин (латынша)', 'text', 'username', 'maxlength="20" placeholder="Мысалы: aiym7" autofocus')}${this.field('ap', 'Құпиясөз (кемінде 8 таңба)', 'password', 'new-password', 'maxlength="100" data-pw')}${this.eye}
-      <p class="sub">Логинге толық аты-жөніңді жазба. Осы браузердегі прогресс аккаунтқа көшеді. <a href="#" data-go="signin">Аккаунтым бар</a></p>`, 'Аккаунт ашу', async v => {
+      <p class="sub">Логинге толық аты-жөніңді жазба. Осы браузердегі прогресс аккаунтқа көшеді. Серверде тек логин, лақап ат және оқу нәтижелерің сақталады, екі жыл кірмесең, өздігінен өшеді. <a href="#" data-go="signin">Аккаунтым бар</a></p>`, 'Аккаунт ашу', async v => {
       const l = this.login(v('al')), p = v('ap'); if (!l) return this.ERR.bad_name; const w = this.weak(p, l); if (w) return w;
       const st = this.pack(), r = await this.api({ op: 'register', login: l, auth: await this.derive(l, p), role: R, state: st }); if (!r.ok) return this.err(r.code);
       this.put({ login: l, token: r.token, role: r.role, rev: r.rev, dev: this.id(6), base: r.rev ? st : null, pend: null, up: Date.now() }); this.auto(); this.showCode(r.code, l, 'Аккаунт ашылды!');

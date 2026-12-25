@@ -22,7 +22,7 @@ export const handler = media => ({
     if (path === '/api/class' && m === 'POST') return cls.POST(req(), room, account);
     if (path === '/api/account' && m === 'POST') return acc.POST(req(), account);
     if (path === '/api/usage' && m === 'GET') return usage.GET(req());
-    if (path === '/api/selftest' && m === 'GET') return self.GET(url, media, hub && { get: k => hub.recall(k), put: (k, v, t) => hub.keep(k, v, t) }, env.VERSION ? env.VERSION.id : 'dev');
+    if (path === '/api/selftest' && m === 'GET') return self.GET(url, media, hub && { get: k => hub.recall(k), put: (k, v, t) => hub.keep(k, v, t) }, env.VERSION ? env.VERSION.id : 'dev', { account, room });
     return path.startsWith('/api') ? new Response(null, { status: chat[m] ? 404 : 405 }) : Response.redirect(SITE, 302);
   }
 });

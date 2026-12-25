@@ -140,3 +140,6 @@ test('достар жарысы: топ құру, қосылу, ескі апт�
   assert.equal((await q({ op: 'view', code: a.code, key: 'x' })).code, 'bad_request'); await q({ op: 'leave', code: a.code, token: a.token }); await q({ op: 'leave', code: a.code, token: b.token }); assert.equal(ROOM.R[a.code].size, 0);
   assert.equal(weekId(Date.UTC(2026, 11, 27, 20)), '2026-12-28', 'Қазақстанда дүйсенбі басталды'); assert.equal(weekId(Date.UTC(2026, 11, 27, 18)), '2026-12-21');
 });
+test('өзін тексеру: аккаунт пен сынып қоймасы, соңында із қалмайды', async () => {
+  const ACCOUNT = boxes(Account), ROOM = fakeRooms(), j = await (await worker.fetch(new Request('https://x.workers.dev/api/selftest?case=account'), env({ ACCOUNT, ROOM }))).json(); assert.equal(j.ok, true, JSON.stringify(j)); assert.equal(Object.keys(j.steps).length, 15); assert.ok([...Object.values(ACCOUNT.R), ...Object.values(ROOM.R)].every(m => m.size === 0));
+});
