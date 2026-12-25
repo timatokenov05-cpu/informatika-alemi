@@ -107,6 +107,8 @@ const Store = (() => {
     emit('change');
   };
   load();
+  // Бұрын бөлек сақталған сынып кілттері прогреске көшеді, сонда аккаунтпен бірге сақталады және шыққанда жоғалмайды
+  try { const L = JSON.parse(localStorage.getItem('ia:teacher')); if (Array.isArray(L)) { const N = arr(L, tchOf, 20).filter(c => !s.tch.some(x => x.code === c.code)); s.tch = [...s.tch, ...N].slice(0, 20); const j = JSON.stringify(s); localStorage.setItem(KEY, j); localStorage.removeItem('ia:teacher'); } } catch (e) { }
   // Басқа қойындыда өзгерсе — осында да жаңарту
   window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { const n = read(KEY); if (n) { s = n; emit('change'); } } });
 

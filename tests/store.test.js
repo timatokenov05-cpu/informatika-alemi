@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const rd = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-function device(saved, at) { // бөлек браузер
-  const M = new Map(saved ? [['ia:state', saved]] : []), w = { addEventListener() { }, console, LESSON: { '8-13': { world: 'prog' }, '8-14': { world: 'prog' }, '5-01': { world: 'info' } }, WORLDS: [{ id: 'prog', short: 'Код', lessons: ['8-13', '8-14'] }, { id: 'info', short: 'Ақпарат', lessons: ['5-01'] }], IA_GRADES: { 8: ['8-13', '8-14'] } };
+function device(saved, at, extra = []) { // бөлек браузер
+  const M = new Map([...(saved ? [['ia:state', saved]] : []), ...extra]), w = { addEventListener() { }, console, LESSON: { '8-13': { world: 'prog' }, '8-14': { world: 'prog' }, '5-01': { world: 'info' } }, WORLDS: [{ id: 'prog', short: 'Код', lessons: ['8-13', '8-14'] }, { id: 'info', short: 'Ақпарат', lessons: ['5-01'] }], IA_GRADES: { 8: ['8-13', '8-14'] } };
   w.window = w; w.localStorage = { getItem: k => M.has(k) ? M.get(k) : null, setItem: (k, v) => M.set(k, String(v)), removeItem: k => M.delete(k) }; w.now = at || Date.UTC(2026, 11, 23, 7);
   vm.createContext(w); vm.runInContext(`const RD = Date; Date = class extends RD { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } };`, w);
-  vm.runInContext(rd('js/core.js').split('function robotSVG')[0] + rd('js/store.js') + ';this.Store = Store;', w); return { S: w.Store, w, skip: d => { w.now += d * 864e5; }, min: () => { w.now += 60000; } };
+  vm.runInContext(rd('js/core.js').split('function robotSVG')[0] + rd('js/store.js') + ';this.Store = Store;', w); return { S: w.Store, w, M, skip: d => { w.now += d * 864e5; }, min: () => { w.now += 60000; } };
 }
 const Q = (i, from = '8-13', x = {}) => ({ q: 'Сұрақ ' + i, right: ['иә'], wrong: ['жоқ'], why: 'себебі', from, ...x });
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -55,4 +55,7 @@ test('апталық мақсат, апта сынағы және серия н�
 test('файлға мұғалім кілті мен сынып токені түспейді, бөтен дерек тазаланады', () => {
   const { S } = device(); S.put('tch', [{ code: 'ABC234', key: 'a'.repeat(32), name: '7А' }]); S.put('cls', { code: 'ABC234', token: 'abcdefghij.klmnop', name: '7А', nick: 'Али', tasks: [], up: 1 }); assert.ok(S.s.cls && S.s.tch.length); assert.ok(!/a{32}|abcdefghij/.test(S.export())); const e = S.export(); assert.ok(S.import(e)); assert.equal(S.s.tch.length, 1, 'осы құрылғыдағы кілт қалады');
   const j = JSON.parse(e); Object.assign(j, { log: [{ ts: 1, k: 'lesson', v: '<img onerror=1>' }, { ts: 2, k: 'evil' }], led: { '<b>': 5, 'l:8-13': 30 }, pyt: { p1: { t: 1, code: 'x' }, '<i>': { t: 1 } }, xp: 999999 }); assert.ok(S.import(JSON.stringify(j))); assert.equal(S.s.log.length, 1); assert.equal(S.s.log[0].v, ''); assert.deepEqual(Object.keys(S.s.pyt), ['p1']); assert.equal(S.s.xp, 30, 'ұпай тізімнен қайта есептеледі');
+});
+test('ескі мұғалім кілті прогреске көшеді', () => {
+  const k = [{ code: 'ABC234', key: 'b'.repeat(32), name: '7А' }, { code: '<x>', key: 1 }], d = device(null, 0, [['ia:teacher', JSON.stringify(k)]]); assert.equal(d.S.s.tch.length, 1); assert.ok(!d.M.has('ia:teacher')); assert.equal(device(d.M.get('ia:state')).S.s.tch[0].name, '7А');
 });
