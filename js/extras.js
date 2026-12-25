@@ -79,8 +79,35 @@ EX.pyWorkerSrc = () => `importScripts(${JSON.stringify(EX.PY + 'pyodide.js')});
 let py = null, lines = [];
 const dec = new TextDecoder();
 const out = t => buf => { postMessage({ t, s: dec.decode(buf, { stream: true }) }); return buf.length; };
+// Оқшаулау: оқушының коды желіге, браузер қоймасына және сайт файлдарына шыға алмайды. Тек Python кітапханаларының мекенжайы ашық
+function lock() {
+  const base = ${JSON.stringify(EX.PY)}, F = self.fetch.bind(self), ban = ['caches', 'indexedDB', 'WebSocket', 'WebSocketStream', 'WebTransport', 'XMLHttpRequest', 'EventSource', 'BroadcastChannel', 'Worker', 'SharedWorker', 'importScripts', 'navigator', 'Notification', 'FileReaderSync', 'crossOriginIsolated'];
+  const safe = (u, o) => { const s = String(u && u.url || u); return s.startsWith(base) ? F(s, o && o.method && o.method !== 'GET' ? undefined : o) : Promise.reject(new TypeError('Желіге шығуға рұқсат жоқ')); };
+  for (let o = self; o; o = Object.getPrototypeOf(o)) for (const k of [...ban, 'fetch']) if (Object.prototype.hasOwnProperty.call(o, k)) try { delete o[k]; } catch (e) { }
+  for (const k of ban) try { Object.defineProperty(self, k, { value: undefined, writable: false, configurable: false }); } catch (e) { }
+  Object.defineProperty(self, 'fetch', { value: safe, writable: false, configurable: false });
+}
+const CHECK = \`
+import io, sys, json, traceback
+def _run(code, tests):
+    out = []
+    for inp, _ in tests:
+        lines = iter(inp.split('\\\\n')); buf = io.StringIO(); err = ''
+        def ask(p=''):
+            try: return next(lines)
+            except StopIteration: raise EOFError('EOF when reading a line') from None
+        old = sys.stdout, sys.stderr; sys.stdout = sys.stderr = buf
+        try: exec(compile(code, '<exec>', 'exec'), {'__name__': '__main__', 'input': ask})
+        except SystemExit: pass
+        except BaseException: err = traceback.format_exc()
+        finally: sys.stdout, sys.stderr = old
+        out.append([buf.getvalue()[:4000], err[-2000:]])
+    return json.dumps(out)
+_run(_code, json.loads(_tests))
+\`;
 async function boot() {
-  py = await loadPyodide({ indexURL: ${JSON.stringify(EX.PY)} });
+  py = await loadPyodide({ indexURL: ${JSON.stringify(EX.PY)} }); lock();
+  for (const m of ['js', 'pyodide_js']) { try { py.unregisterJsModule(m); } catch (e) { } py.registerJsModule(m, {}); }
   py.setStdout({ write: out('o') }); py.setStderr({ write: out('e') });
   py.setStdin({ stdin: () => { if (!lines.length) return undefined; const s = lines.shift(); postMessage({ t: 'i', s: s + '\\n' }); return s; } });
 }
@@ -91,6 +118,10 @@ onmessage = async e => {
     postMessage({ t: 's', s: 'pkg' });
     await py.loadPackagesFromImports(e.data.code, { messageCallback: () => {}, errorCallback: () => {} });
     postMessage({ t: 's', s: 'run' });
+    if (e.data.tests) { // есепті тексеру: код әр енгізумен бөлек орындалады
+      const g = py.globals.get('dict')(); g.set('_code', e.data.code); g.set('_tests', JSON.stringify(e.data.tests));
+      try { postMessage({ t: 'c', r: JSON.parse(py.runPython(CHECK, { globals: g })) }); } finally { g.destroy(); } return;
+    }
     const ns = py.globals.get('dict')(); ns.set('__name__', '__main__');
     try { await py.runPythonAsync(e.data.code, { globals: ns }); } finally { ns.destroy(); }
     postMessage({ t: 'd' });
@@ -126,7 +157,7 @@ EX.pyRunner = () => {
   const finish = r => { clearTimeout(timer); const b = busy; busy = null; if (b) b.end(Object.assign({ out }, r)); };
   return {
     get busy() { return !!busy; },
-    run(code, stdin, cb) {
+    run(code, stdin, cb, tests) {
       if (busy) return; busy = cb; out = ''; const t0 = performance.now();
       if (!worker) {
         try { worker = new Worker(URL.createObjectURL(new Blob([EX.pyWorkerSrc()], { type: 'text/javascript' }))); }
@@ -137,11 +168,12 @@ EX.pyRunner = () => {
         const m = e.data; if (!busy) return;
         if (m.t === 's') busy.status(m.s === 'load' ? 'Python жүктелуде (алғашқы рет 10–20 секунд)…' : m.s === 'pkg' ? 'Кітапханалар тексерілуде…' : 'Орындалуда…');
         else if (m.t === 'o' || m.t === 'i' || m.t === 'e') { out += m.s; if (out.length > 60000) out = out.slice(-50000); busy.out(out); }
+        else if (m.t === 'c') { busy.status(''); finish({ ok: true, tests: m.r }); }
         else if (m.t === 'd') { busy.status(`Дайын, ${((performance.now() - t0) / 1000).toFixed(1).replace('.', ',')} с`); finish({ ok: true }); }
         else if (m.t === 'x') { if (/Failed to fetch|NetworkError|importScripts|Load failed/i.test(m.s) && !/File "<exec>"/.test(m.s)) { kill(); busy.status(''); return finish({ ok: false, sys: true, err: 'Python жүктелмеді. Интернет байланысын тексеріп, қайталап көр.' }); } const E = EX.pyErr(m.s); busy.status('Қате'); finish({ ok: false, err: E.txt, hint: E.hint }); }
       };
       clearTimeout(timer); timer = setTimeout(() => { if (busy) { kill(); busy.status('Тоқтатылды'); finish({ ok: false, err: 'Бағдарлама 60 секундтан ұзақ орындалып, тоқтатылды. Шексіз цикл жоқ па, тексер.' }); } }, 60000);
-      worker.postMessage({ code, stdin: stdin || '' });
+      worker.postMessage({ code, stdin: stdin || '', tests: tests || null });
     },
     stop(quiet) { const b = busy; kill(); if (b && !quiet) b.status('Тоқтатылды'); busy = null; }
   };

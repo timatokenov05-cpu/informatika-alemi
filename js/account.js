@@ -29,7 +29,7 @@ var Account = {
     if (py && Array.isArray(py.f)) {
       const L = this.files(), d = { ...py.d, ...L.d }, M = new Map(); for (const k in py.d || {}) d[k] = Math.max(+py.d[k] || 0, +L.d[k] || 0);
       for (const f of [...L.f, ...py.f]) { if (!f || typeof f.code !== 'string') continue; const y = M.get(f.id); if (!y || (f.ts || 0) > (y.ts || 0)) M.set(f.id, f); }
-      const F = [...M.values()].filter(f => !((d[f.id] || 0) > (f.ts || 0))).slice(0, 30), live = window.PyPage && PyPage.S && document.body.dataset.page === 'python';
+      const F = [...M.values()].filter(f => !((d[f.id] || 0) > (f.ts || 0))).slice(0, 90), live = window.PyPage && PyPage.S && document.body.dataset.page === 'python';
       if (live) { const cur = PyPage.f; PyPage.S.files = F.map(f => f.id === cur.id ? cur : f); if (!PyPage.S.files.includes(cur)) PyPage.S.files.push(cur); PyPage.S.del = d; PyPage.save(); }
       else { let cur = ''; try { cur = JSON.parse(localStorage.getItem('ia:py')).cur; } catch (e) { } try { localStorage.setItem('ia:py', JSON.stringify({ files: F, cur, del: d })); } catch (e) { } }
     }
