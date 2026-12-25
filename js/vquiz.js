@@ -4,8 +4,6 @@
 'use strict';
 const VQ = {
   PARTS: [0.35, 0.65, 0.92], YT: 'https://www.youtube-nocookie.com',
-  get on() { try { return localStorage.getItem('ia:vq') !== '0'; } catch (e) { return true; } },
-  set on(v) { try { localStorage.setItem('ia:vq', v ? '1' : '0'); } catch (e) { } },
   // '2:15', '1:02:15' немесе 135 → секунд
   sec(t) { if (typeof t === 'number') return t; const m = String(t).trim().split(':').map(Number); return m.length > 3 || m.some(x => !(x >= 0)) ? NaN : m.reduce((a, x) => a * 60 + x, 0); },
   bank(id, n) { // алдымен көрмеген сұрақтар; реті конспекттегідей, сондықтан бастапқы тақырыптың сұрағы ерте шығады
@@ -39,8 +37,9 @@ const VQ = {
   attach(root, id, make) {
     const line = root.querySelector('.vask'), box = root.querySelector('.vq'), Q = VQ.plan(id); if (!line || !box || !Q.length) return;
     let P, S = { t: 0, d: 0, st: -1 }, cur = null, wait = null, again = 0;
-    const note = t => { line.querySelector('span[data-n]').textContent = t; }, left = () => Q.filter(x => !x.done), due = () => left().filter(x => x.t <= S.t + 0.3 || S.st === 0);
-    const info = () => { const L = left(); note(!VQ.on ? '' : !L.length ? `Видео сұрақтары: ${Q.filter(x => x.ok).length} / ${Q.length} дұрыс` : S.d ? `Тоқтайтын уақыты: ${L.map(x => fmtTime(x.t)).join(', ')}` : ''); };
+    const left = () => Q.filter(x => !x.done), due = () => left().filter(x => x.t <= S.t + 0.3 || S.st === 0);
+    // Уақыттары алдын ала көрсетілмейді, тек барлық сұрақ біткен соң нәтижесі шығады
+    const info = () => { line.hidden = left().length > 0; line.textContent = line.hidden ? '' : `Видео сұрақтары: ${Q.filter(x => x.ok).length} / ${Q.length} дұрыс`; };
     const show = () => root.querySelector('.video').scrollIntoView({ block: 'center', behavior: 'smooth' });
     const close = () => { cur = null; box.hidden = true; box.innerHTML = ''; info(); };
     const next = () => { const d = due()[0]; if (d) return ask(d); const end = S.st === 0; close(); if (!end) { P.play(); show(); } };
@@ -64,14 +63,13 @@ const VQ = {
       box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); B[0].focus({ preventScroll: true });
     };
     const tick = s => {
-      if (!s) return note('Бұл браузерде видео кезіндегі сұрақ іске қосылмады, сабақ соңындағы тесттен өт.');
-      S = s; if (S.d && Q.some(x => x.t == null)) { Q.forEach(x => { x.t = Math.round(S.d * x.p); }); info(); }
+      if (!s) return;   // ойнатқышпен байланыс болмаса, видео кедергісіз ойнайды
+      S = s; if (S.d && Q.some(x => x.t == null)) { Q.forEach(x => { x.t = Math.round(S.d * x.p); }); }
       if (cur) { if (S.st === 1 && Date.now() - again > 700) { again = Date.now(); P.pause(); } return; }   // сұрақ ашық тұрғанда видео жүріп кетпейді
       if (wait) { if (Math.abs(S.t - wait.t) > 4 && Date.now() < wait.till) return; wait = null; }
-      if (!VQ.on || !S.d || (S.st !== 1 && S.st !== 0)) return; const d = due()[0]; if (d) ask(d);
+      if (!S.d || (S.st !== 1 && S.st !== 0)) return; const d = due()[0]; if (d) ask(d);
     };
-    line.querySelector('input').onchange = e => { VQ.on = e.target.checked; if (!VQ.on && cur) { const end = S.st === 0; close(); if (!end) P.play(); } info(); };
     P = make(tick);
   },
-  html: id => VQ.plan(id).length ? `<div class="vask"><label class="chk"><input type="checkbox" ${VQ.on ? 'checked' : ''}><span>Видео барысында сұрақ қою</span></label><span class="sub0" data-n aria-live="polite"></span></div><div class="quiz vq" hidden></div>` : ''
+  html: id => VQ.plan(id).length ? '<p class="sub0 vask" aria-live="polite" hidden></p><div class="quiz vq" hidden></div>' : ''
 };
