@@ -41,8 +41,13 @@ document.addEventListener('click', e => { if (e.target.closest('[data-search]'))
 document.addEventListener('keydown', e => { if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !Modal.m && !Shell.ov) { e.preventDefault(); Search.open(); } });
 Store.on(t => { if (t === 'change') chrome(); });
 window.addEventListener('hashchange', route);
+/* Оқу уақыты: бет көрініп тұрғанда және соңғы минутта қозғалыс болғанда ғана саналады. Ашық тұрған бос бет есептелмейді */
+let moved = Date.now(), spent = 0; ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(e => addEventListener(e, () => { moved = Date.now(); }, { passive: true, capture: true }));
+setInterval(() => { if (document.hidden || !document.hasFocus()) return; const film = document.activeElement && document.activeElement.tagName === 'IFRAME'; if (Date.now() - moved > (film ? 600000 : 60000)) return; spent += 10; if (spent >= 60) { Store.tick(spent); spent = 0; } }, 10000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && spent) { Store.tick(spent); spent = 0; } });
 route();
 if (Store.recovered) Toast.show(`${icon('redo')}<span>Прогресс жазбасы бүлініп қалған екен. Соңғы сақтық көшірме қалпына келтірілді.</span>`, '', 6000);
 Data.ahead(myGrade());
-if (Store.s.cls) setTimeout(() => Data.mod('cls').then(() => ClassUI.auto()).catch(() => { }), 1500);
+if (acct()) setTimeout(() => Data.mod('acct').then(() => Account.auto()).catch(() => { }), 300);
+if (Store.s.cls || Store.s.races.length) setTimeout(() => Data.mod('cls').then(() => ClassUI.auto()).catch(() => { }), 1500);
 if ('serviceWorker' in navigator && /(^|\.)github\.io$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !window.IA_PREVIEW) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e.message)));

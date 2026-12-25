@@ -126,5 +126,7 @@ Store.on((type, d) => {
   if (type === 'ach') Toast.show(`${icon('trophy')}<span><b>Жетістік:</b> ${U.esc(d.t)}</span>`, 'gold', 6000);
   if (type === 'daily') Toast.show(`${icon('check')}<span><b>Күнделікті тапсырма орындалды:</b> ${U.esc(d.t)}. +${Store.XP.daily} XP</span>`, 'good', 4500);
   if (type === 'dailyAll') Toast.show(`${icon('flame')}<span>Күннің барлық тапсырмасы орындалды! +${Store.XP.dailyAll} XP</span>`, 'gold', 5000);
+  if (type === 'week') Toast.show(`${icon('flag')}<span><b>Апталық мақсат орындалды:</b> ${U.esc(d.t)}. +${d.xp} XP</span>`, 'gold', 6000);
+  if (type === 'lesson') Toast.show(`${icon('check')}<span><b>Сабақ толық аяқталды!</b>${d.xp ? ` +${d.xp} XP` : ''}</span>`, 'gold', 5000);
   if (type === 'nosave') Toast.err('Браузер прогресті сақтауға мүмкіндік бермей тұр. Инкогнито режимі қосулы емес пе және бос орын бар ма, тексер.');
 });

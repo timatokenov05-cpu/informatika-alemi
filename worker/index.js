@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { handler } from './app.js';
 import { Room } from './room.js';
+import { Account } from './account.js';
 import jpg from '../tests/media/esep.jpg';
 import wav from '../tests/media/dauys.wav';
 
@@ -21,12 +22,12 @@ export class Limits extends DurableObject {
   keep(k, v, ttl) { this.sql.exec('DELETE FROM m WHERE exp < ?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO m VALUES(?, ?, ?)', k, JSON.stringify(v), Date.now() + ttl * 1000); }
 }
 
-/* Бір сынып — бір қойма */
-export class ClassRoom extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env); const s = ctx.storage;
-    this.room = new Room({ get: k => s.get(k), put: (k, v) => s.put(k, v), delete: k => s.delete(k), list: async p => [...await s.list({ prefix: p })], clear: async () => { await s.deleteAlarm(); await s.deleteAll(); }, alarm: t => s.setAlarm(t) });
-  }
-  run(op, b) { return this.room.run(op, b); }
-  alarm() { return this.room.expire(); }
+const box = s => ({ get: k => s.get(k), put: (k, v) => s.put(k, v), delete: k => s.delete(k), list: async p => [...await s.list({ prefix: p })], clear: async () => { await s.deleteAlarm(); await s.deleteAll(); }, alarm: t => s.setAlarm(t) });
+/* Бір топ (сынып не жарыс) — бір қойма, бір аккаунт — бір қойма. Сұраныстар кезекпен орындалады */
+class Box extends DurableObject {
+  q = Promise.resolve();
+  run(op, b) { const r = this.q.then(() => this.core.run(op, b)); this.q = r.catch(() => { }); return r; }
+  alarm() { return this.core.expire(); }
 }
+export class ClassRoom extends Box { constructor(ctx, env) { super(ctx, env); this.core = new Room(box(ctx.storage)); } }
+export class UserAccount extends Box { constructor(ctx, env) { super(ctx, env); this.core = new Account(box(ctx.storage)); } }

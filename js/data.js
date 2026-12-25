@@ -39,7 +39,7 @@ const TRAINS = {
 
 const Data = {
   files: { 5: ['plus5a', 'plus5b'], 6: ['plus6a', 'plus6b'], 7: ['plus7a', 'plus7b'], 8: ['plus8a', 'plus8b'], 9: ['plus9a', 'plus9b'], 10: ['plus10a', 'plus10b', 'plus10c'], 11: ['plus11a', 'plus11b'] },
-  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples'], practice: ['js/practice', 'data/tasks'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class'] },
+  mods: { lesson: ['js/extras', 'js/games1', 'js/games2', 'js/games3', 'data/videos', 'data/examples'], practice: ['js/practice', 'data/tasks'], ai: ['js/ai'], py: ['js/extras', 'js/python'], study: ['js/study'], cls: ['js/class', 'js/account'], acct: ['js/account'], race: ['js/class', 'js/account', 'js/race'] },
   cache: {},
   url: f => `${f}.js?v=${(window.IA_FILES || {})[f + '.js'] || '0'}`,
   load(f) {
