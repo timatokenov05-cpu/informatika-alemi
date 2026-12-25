@@ -58,15 +58,20 @@ function videoHTML(l) {
     const embed = /^https?:$/.test(location.protocol) && location.origin !== 'null' && !/claude|anthropic/.test(location.hostname);
     const thumb = `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-soft><span class="ytin"><span class="ytplay">${icon('play')}</span><b lang="kk">${U.esc(l.t)}</b>${embed ? '' : '<span>Видео YouTube-та ашылады</span>'}</span>`;
     // Бет жылдам ашылуы үшін ойнатқыш батырма басылғанда ғана жүктеледі
-    if (embed) return `<button class="video ytcard" type="button" data-yt="${id}" aria-label="Видеоны көру">${thumb}</button><div class="vlink"><a href="${href}" target="_blank" rel="noopener">YouTube-та ашу</a></div>`;
+    if (embed) return `<button class="video ytcard" type="button" data-yt="${id}" aria-label="Видеоны көру">${thumb}</button><div class="vlink"><a href="${href}" target="_blank" rel="noopener">YouTube-та ашу</a></div>${VQ.html(l.id)}`;
     return `<a class="video ytcard" href="${href}" target="_blank" rel="noopener">${thumb}</a>`;
   }
-  if (url) return `<div class="video"><video controls preload="metadata" src="${U.esc(url)}"></video></div>`;
+  if (url) return `<div class="video"><video controls preload="metadata" src="${U.esc(url)}"></video></div>${VQ.html(l.id)}`;
   return '<div class="empty"><p>Бұл сабақтың видеосы әзірге жоқ. Теориядан баста.</p></div>';
 }
 function bindVideo(root, l) {
-  const b = root.querySelector('[data-yt]'); if (!b) return;
-  b.onclick = () => { b.outerHTML = `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?rel=0&autoplay=1" title="${U.esc(l.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`; };
+  const sec = root.querySelector('#video'), b = sec.querySelector('[data-yt]'), v = sec.querySelector('video');
+  if (v) return VQ.attach(sec, l.id, cb => VQ.file(v, cb)); if (!b) return;
+  b.onclick = () => {
+    b.outerHTML = `<div class="video"><iframe title="${U.esc(l.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
+    const f = sec.querySelector('iframe'); VQ.attach(sec, l.id, cb => VQ.youtube(f, cb));
+    f.src = `${VQ.YT}/embed/${b.dataset.yt}?rel=0&autoplay=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+  };
 }
 
 const SECT = { video: 'Видео', theory: 'Теория', examples: 'Мысалдар', practice: 'Практика', test: 'Тест', result: 'Нәтиже' };
